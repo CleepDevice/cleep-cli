@@ -120,6 +120,37 @@ class PicoSdkTests(unittest.TestCase):
                     self.pico.build_firmware("demo")
         self.assertIn("not installed", str(ctx.exception))
 
+    def test_cmake_env_matches_board_sdk_toolchain(self):
+        wanted = {
+            "pico_board": "pico_w",
+            "sdk_path": "/sdk",
+            "sdk_revision": "abc",
+            "sdk_version": "2.1.1",
+            "toolchain": "gcc|8|cmake",
+        }
+        self.assertTrue(self.pico._cmake_env_matches(dict(wanted), wanted))
+        self.assertFalse(
+            self.pico._cmake_env_matches({**wanted, "pico_board": "pico"}, wanted)
+        )
+        self.assertFalse(
+            self.pico._cmake_env_matches({**wanted, "sdk_revision": "zzz"}, wanted)
+        )
+        self.assertFalse(self.pico._cmake_env_matches(None, wanted))
+
+    def test_cmake_env_roundtrip(self):
+        build_root = os.path.join(self.root, "fw-build")
+        env = {
+            "pico_board": "pico_w",
+            "sdk_path": "/sdk",
+            "sdk_revision": "deadbee",
+            "sdk_version": "2.1.1",
+            "toolchain": "gcc|8|cmake",
+        }
+        self.pico._write_cmake_env(build_root, env)
+        loaded = self.pico._load_cmake_env(build_root)
+        self.assertEqual(loaded, env)
+        self.assertTrue(self.pico._cmake_env_matches(loaded, env))
+
 
 if __name__ == "__main__":
     unittest.main()

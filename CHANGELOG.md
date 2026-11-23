@@ -1,5 +1,11 @@
 # Cleep-cli
 
+# [1.49.8] - 2026-11-20
+
+## Changed
+
+- `pico build`: keep cmake cache for incremental rebuilds; wipe only when `.build/cmake-env.json` mismatches (board / SDK revision / path / toolchain)
+
 # [1.49.7] - 2026-11-20
 
 ## Added

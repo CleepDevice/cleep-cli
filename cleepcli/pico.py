@@ -135,6 +135,62 @@ class Pico:
             and self._arm_lib_ok("libg.a")
         )
 
+    def _toolchain_fingerprint(self) -> str:
+        """Stable id for the apt toolchain (path + dumpversion)."""
+        gcc = shutil.which("arm-none-eabi-gcc") or ""
+        cmake = shutil.which("cmake") or ""
+        gcc_ver = ""
+        if gcc:
+            try:
+                gcc_ver = subprocess.check_output(
+                    [gcc, "-dumpversion"],
+                    text=True,
+                    stderr=subprocess.DEVNULL,
+                ).strip()
+            except (OSError, subprocess.CalledProcessError):
+                gcc_ver = ""
+        return "%s|%s|%s" % (gcc, gcc_ver, cmake)
+
+    def _cmake_env_path(self, build_root: str) -> str:
+        return os.path.join(build_root, "cmake-env.json")
+
+    def _build_cmake_env(self, *, board: str, sdk: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "pico_board": board,
+            "sdk_path": config.PICO_SDK_DIR,
+            "sdk_revision": sdk.get("revision") or "",
+            "sdk_version": sdk.get("version") or "",
+            "toolchain": self._toolchain_fingerprint(),
+        }
+
+    def _load_cmake_env(self, build_root: str) -> dict[str, Any] | None:
+        path = self._cmake_env_path(build_root)
+        if not os.path.isfile(path):
+            return None
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _write_cmake_env(self, build_root: str, env: dict[str, Any]) -> None:
+        os.makedirs(build_root, exist_ok=True)
+        path = self._cmake_env_path(build_root)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(env, handle, indent=4, ensure_ascii=False, sort_keys=True)
+            handle.write("\n")
+
+    def _cmake_env_matches(
+        self, saved: dict[str, Any] | None, wanted: dict[str, Any]
+    ) -> bool:
+        if not saved:
+            return False
+        for key in ("pico_board", "sdk_path", "sdk_revision", "toolchain"):
+            if saved.get(key) != wanted.get(key):
+                return False
+        return True
+
     @staticmethod
     def _disk_free_bytes(path: str) -> int:
         """Return free bytes on the filesystem that holds ``path`` (or its parent)."""
@@ -606,15 +662,23 @@ class Pico:
 
             build_root = build_dir_path(source_dir)
             cmake_dir = os.path.join(build_root, "cmake")
-            if os.path.isdir(cmake_dir):
+            wanted_env = self._build_cmake_env(board=board, sdk=sdk)
+            saved_env = self._load_cmake_env(build_root)
+            need_clean = not self._cmake_env_matches(saved_env, wanted_env)
+            if need_clean and os.path.isdir(cmake_dir):
+                self.logger.info(
+                    'Firmware "%s": cmake env changed — wiping build cache',
+                    source["slug"],
+                )
                 shutil.rmtree(cmake_dir)
             os.makedirs(cmake_dir, exist_ok=True)
 
             self.logger.info(
-                'Building firmware "%s" (board=%s, version=%s)',
+                'Building firmware "%s" (board=%s, version=%s%s)',
                 source["slug"],
                 board,
                 data["version"],
+                ", incremental" if not need_clean else ", clean",
             )
             configure = [
                 "cmake",
@@ -631,6 +695,7 @@ class Pico:
                 cwd=source_dir,
                 env=env,
             )
+            self._write_cmake_env(build_root, wanted_env)
 
             uf2_path = self._find_built_uf2(cmake_dir)
             if not uf2_path:
