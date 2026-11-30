@@ -54,19 +54,31 @@ def get_core_mods(git=None, branch=None):
 
     Args:
         git (Git): Git instance. Create new instance if not provided
-        branch (str): branch name
+        branch (str): optional branch/ref applied to every module (overrides
+            ``mandatory-modules-branches.json`` when set)
 
     Returns:
         bool: True if modules installed successfully
     """
     g = git or Git()
+    file_branches = {}
+    if branch is None:
+        file_branches = config.load_mandatory_module_branches()
+        if file_branches:
+            logging.info(
+                'Using per-module branches from %s',
+                config.MANDATORY_MODULES_BRANCHES_FILENAME,
+            )
 
     for module in config.DEFAULT_MODULES:
+        mod_branch = branch if branch is not None else file_branches.get(module)
+        if mod_branch:
+            logging.info('Module "%s" -> branch "%s"', module, mod_branch)
         module_path = os.path.join(config.MODULES_SRC, module)
         if not os.path.exists(module_path):
-            res = g.clone_mod(module, branch)
+            res = g.clone_mod(module, mod_branch)
         else:
-            res = g.pull_mod(module, branch)
+            res = g.pull_mod(module, mod_branch)
 
         if not res:
             logging.error('Error getting "%s" default module' % module)
@@ -976,10 +988,20 @@ def cimoddocpublish(module, version, ghtoken, ghowner, docfile):
 @ci.command(hidden=True)
 @click.pass_context
 @click.option('--nosync', is_flag=True, default=False, help='Sync mods.')
-@click.option('--branch', default=None, help='Get apps specific branch')
+@click.option(
+    '--branch',
+    default=None,
+    help=(
+        'Checkout this branch/ref for every mandatory module '
+        '(overrides mandatory-modules-branches.json in the Cleep repo)'
+    ),
+)
 def cigetmods(ctx, nosync, branch):
     """
-    Get all core modules from git repos
+    Get all core modules from git repos.
+
+    Without --branch, each module uses the ref from
+    mandatory-modules-branches.json at the Cleep repo root when present.
     """
     if not get_core_mods(branch=branch):
         sys.exit(1)

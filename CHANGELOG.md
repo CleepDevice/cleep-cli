@@ -1,5 +1,11 @@
 # Cleep-cli
 
+# [1.50.0]
+
+## Added
+
+- `cigetmods` / `get_core_mods`: read per-module refs from Cleep repo `mandatory-modules-branches.json` (CLI `--branch` still overrides all modules)
+
 # [1.49.8] - 2026-11-20
 
 ## Changed

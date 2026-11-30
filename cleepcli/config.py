@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import json
+import logging
 import os
 from importlib.machinery import SourceFileLoader
 try:
@@ -26,6 +28,9 @@ MODULES_REPO_URL = {
     'update': 'https://github.com/CleepDevice/cleepapp-update.git',
 }
 DEFAULT_MODULES = list(MODULES_REPO_URL.keys())
+
+# Per-module git refs for cigetmods / core builds (in the Cleep core repo).
+MANDATORY_MODULES_BRANCHES_FILENAME = "mandatory-modules-branches.json"
 
 GITHUB_ORG = 'CleepDevice'
 GITHUB_REPO = 'cleep'
@@ -58,6 +63,62 @@ DOCS_PROJECT_NAME = 'Cleep core'
 CORE_VERSION = get_core_version_from_sources(REPO_DIR)
 
 CONFIG_DIR = '/etc/cleep'
+
+
+def load_mandatory_module_branches(repo_dir=None):
+    """
+    Load per-module branch/ref map from the Cleep core checkout.
+
+    File format (repo root)::
+
+        {
+          "audio": "master",
+          "cleepbus": "feature/foo",
+          ...
+        }
+
+    Args:
+        repo_dir (str): Cleep core repo root (defaults to REPO_DIR)
+
+    Returns:
+        dict: module name -> branch/ref string (only known mandatory modules)
+    """
+    root = repo_dir if repo_dir is not None else REPO_DIR
+    path = os.path.join(root, MANDATORY_MODULES_BRANCHES_FILENAME)
+    if not os.path.isfile(path):
+        return {}
+
+    logger = logging.getLogger("cleepcli.config")
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as error:
+        logger.error('Unable to read "%s": %s', path, error)
+        return {}
+
+    if not isinstance(data, dict):
+        logger.error(
+            'Invalid "%s": expected a JSON object of module -> branch', path
+        )
+        return {}
+
+    branches = {}
+    for key, value in data.items():
+        if key.startswith("$") or key.startswith("_"):
+            continue
+        if key not in MODULES_REPO_URL:
+            logger.warning(
+                'Ignoring unknown mandatory module "%s" in %s', key, path
+            )
+            continue
+        if not isinstance(value, str) or not value.strip():
+            logger.warning(
+                'Ignoring invalid branch for module "%s" in %s', key, path
+            )
+            continue
+        branches[key] = value.strip()
+    return branches
+
 
 # Raspberry Pi Pico SDK (shared install for cleep-cli pico build)
 PICO_SDK_DIR = '/var/opt/cleep/pico-sdk'
