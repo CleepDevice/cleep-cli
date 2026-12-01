@@ -1,5 +1,11 @@
 # Cleep-cli
 
+# [1.50.1]
+
+## Fixed
+
+- `modssync --run-scripts`: mandatory sync order is explicit (`MANDATORY_MODULES_ORDER`, `update` first) so `InstallManifest` is available before other apps' preinst/postinst on an empty modules tree
+
 # [1.50.0]
 
 ## Added

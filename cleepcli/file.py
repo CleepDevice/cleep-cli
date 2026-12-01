@@ -193,9 +193,10 @@ fi
                 MODE_INSTALL,
             )
             from cleep.libs.internals.cleepfilesystem import CleepFilesystem
-        except ImportError:
+        except ImportError as exc:
             self.logger.error(
-                "Unable to import InstallManifest; is Cleep update module installed?"
+                "Unable to import InstallManifest; is Cleep update module installed? (%s)",
+                exc,
             )
             return False
 

@@ -19,15 +19,28 @@ def get_core_version_from_sources(repo_dir):
     except:
         return None
 
+# Mandatory apps sync/install order. `update` MUST stay first: every app's
+# preinst/postinst JSON is executed by InstallManifest (lives in update).
+# On a device update is already installed; in CI from an empty modules tree
+# this order is what makes declarative installs importable.
+MANDATORY_MODULES_ORDER = (
+    "update",
+    "system",
+    "parameters",
+    "cleepbus",
+    "audio",
+    "network",
+)
+
 MODULES_REPO_URL = {
-    'system': 'https://github.com/CleepDevice/cleepapp-system.git',
-    'parameters': 'https://github.com/CleepDevice/cleepapp-parameters.git',
-    'cleepbus': 'https://github.com/CleepDevice/cleepapp-cleepbus.git',
-    'audio': 'https://github.com/CleepDevice/cleepapp-audio.git',
-    'network': 'https://github.com/CleepDevice/cleepapp-network.git',
-    'update': 'https://github.com/CleepDevice/cleepapp-update.git',
+    "update": "https://github.com/CleepDevice/cleepapp-update.git",
+    "system": "https://github.com/CleepDevice/cleepapp-system.git",
+    "parameters": "https://github.com/CleepDevice/cleepapp-parameters.git",
+    "cleepbus": "https://github.com/CleepDevice/cleepapp-cleepbus.git",
+    "audio": "https://github.com/CleepDevice/cleepapp-audio.git",
+    "network": "https://github.com/CleepDevice/cleepapp-network.git",
 }
-DEFAULT_MODULES = list(MODULES_REPO_URL.keys())
+DEFAULT_MODULES = list(MANDATORY_MODULES_ORDER)
 
 # Per-module git refs for cigetmods / core builds (in the Cleep core repo).
 MANDATORY_MODULES_BRANCHES_FILENAME = "mandatory-modules-branches.json"
