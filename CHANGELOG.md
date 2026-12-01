@@ -1,5 +1,12 @@
 # Cleep-cli
 
+# [1.50.2]
+
+## Fixed
+
+- `modssync --run-scripts`: one path for every mandatory app (ordered list only); drop the `update` special-case branch
+- `modssync --run-scripts`: log InstallManifest stdout/stderr on failure (e.g. pip rc != 0)
+
 # [1.50.1]
 
 ## Fixed

@@ -323,35 +323,22 @@ def modssync(run_scripts):
     logging.info('Synchronizing mandatory modules...')
     f = File()
 
-    # Order: config.MANDATORY_MODULES_ORDER (update first — InstallManifest provider)
+    # Install order is only config.MANDATORY_MODULES_ORDER (update first).
     for module in config.MANDATORY_MODULES_ORDER:
         if run_scripts:
-            if module == "update":
-                # Full sync before manifests so InstallManifest is importable
-                # (also for update's own JSON if added later).
-                res = f.module_sync(module)
-                if not res:
-                    sys.exit(1)
-                res = f.module_run_phase_manifest(module, "preinst")
-                if not res:
-                    sys.exit(1)
-                res = f.module_run_phase_manifest(module, "postinst")
-                if not res:
-                    sys.exit(1)
-            else:
-                # Same order as package install: scripts + preinst, then files, then postinst
-                res = f.module_sync(module, backend=False, frontend=False, scripts=True)
-                if not res:
-                    sys.exit(1)
-                res = f.module_run_phase_manifest(module, "preinst")
-                if not res:
-                    sys.exit(1)
-                res = f.module_sync(module, backend=True, frontend=True, scripts=True)
-                if not res:
-                    sys.exit(1)
-                res = f.module_run_phase_manifest(module, "postinst")
-                if not res:
-                    sys.exit(1)
+            # Same as package install: scripts → preinst → files → postinst
+            res = f.module_sync(module, backend=False, frontend=False, scripts=True)
+            if not res:
+                sys.exit(1)
+            res = f.module_run_phase_manifest(module, "preinst")
+            if not res:
+                sys.exit(1)
+            res = f.module_sync(module, backend=True, frontend=True, scripts=True)
+            if not res:
+                sys.exit(1)
+            res = f.module_run_phase_manifest(module, "postinst")
+            if not res:
+                sys.exit(1)
         else:
             res = f.module_sync(module)
             if not res:

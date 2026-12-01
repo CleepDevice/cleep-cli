@@ -215,6 +215,12 @@ fi
             return True
         except Exception as exc:
             self.logger.error("Error running %s: %s", manifest_path, exc)
+            stderr = getattr(exc, "stderr", None) or []
+            stdout = getattr(exc, "stdout", None) or []
+            if stderr:
+                self.logger.error("manifest stderr:\n%s", "\n".join(stderr))
+            if stdout:
+                self.logger.error("manifest stdout:\n%s", "\n".join(stdout))
             return False
 
     def module_run_install_scripts(self, module_name):

@@ -19,10 +19,10 @@ def get_core_version_from_sources(repo_dir):
     except:
         return None
 
-# Mandatory apps sync/install order. `update` MUST stay first: every app's
-# preinst/postinst JSON is executed by InstallManifest (lives in update).
-# On a device update is already installed; in CI from an empty modules tree
-# this order is what makes declarative installs importable.
+# Fixed mandatory sync/install order for modssync (and DEFAULT_MODULES).
+# Do not reorder lightly: `update` must stay first — InstallManifest (used to
+# run every app's preinst/postinst JSON) lives in that module. After `update`
+# is synced, later apps can import it on an empty modules tree (CI / core-dev).
 MANDATORY_MODULES_ORDER = (
     "update",
     "system",
