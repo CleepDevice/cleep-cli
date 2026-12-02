@@ -166,7 +166,8 @@ sed -i "s/__CLEEP_VERSION__/$VERSION/g" debian/preinst
 echo ----- version changes
 head -n 9 debian/preinst | tail -n 3
 echo -----
-REQUIREMENTS=`awk '{printf("\\\\"%%s\\\\" ",$0)} END { printf "\\\\n" }' requirements.txt`
+# debian/preinst expands these as pip argv (not -r); skip blanks/comments/pip options
+REQUIREMENTS=`awk 'NF && $1 !~ /^#/ && $1 !~ /^-/ {printf("\\\\"%%s\\\\" ",$0)} END { printf "\\\\n" }' requirements.txt`
 echo $REQUIREMENTS
 sed -i 's|__CLEEP_REQUIREMENTS__|'"$REQUIREMENTS"'|g' debian/preinst
 echo ----- requirements changes

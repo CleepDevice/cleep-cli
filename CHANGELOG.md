@@ -1,5 +1,11 @@
 # Cleep-cli
 
+# [1.50.3]
+
+## Fixed
+
+- `corebuild`: skip blank/comment/`--option` lines when embedding `requirements.txt` into `debian/preinst` (pip argv, not `-r` — pip 26 rejects `# …` as a requirement)
+
 # [1.50.2]
 
 ## Fixed
