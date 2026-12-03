@@ -212,19 +212,6 @@ cd ".."
 DEB=`ls -A1 cleep* | grep \.deb`
 # ARCHIVE=cleep_$VERSION.deb
 SHA256="cleep_"$VERSION"_armhf.sha256"
-# PREINST=cleep/scripts/preinst.sh
-# POSTINST=cleep/scripts/postinst.sh
-
-# build zip archive
-# rm -f cleep_*.deb
-# rm -f cleep_*.sha256
-# cp -a $DEB cleep.deb
-# cp -a $PREINST .
-# cp -a $POSTINST .
-# zip $ARCHIVE cleep.deb `basename $PREINST` `basename $POSTINST`
-# rm -f `basename $PREINST`
-# rm -f `basename $POSTINST`
-# rm -f cleep.deb
 sha256sum $DEB > $SHA256
         """ % (config.REPO_DIR)
         self.__endless_command_running = True
