@@ -1,5 +1,11 @@
 # Cleep-cli
 
+# [1.50.4]
+
+## Changed
+
+- `corebuild`: bake `requirements.txt` into `debian/preinst` as a heredoc and `pip install -r` (drops argv embedding; comments/`--options` work; preinst still runs before unpack)
+
 # [1.50.3]
 
 ## Fixed

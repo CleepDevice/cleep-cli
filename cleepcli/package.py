@@ -166,12 +166,29 @@ sed -i "s/__CLEEP_VERSION__/$VERSION/g" debian/preinst
 echo ----- version changes
 head -n 9 debian/preinst | tail -n 3
 echo -----
-# debian/preinst expands these as pip argv (not -r); skip blanks/comments/pip options
-REQUIREMENTS=`awk 'NF && $1 !~ /^#/ && $1 !~ /^-/ {printf("\\\\"%%s\\\\" ",$0)} END { printf "\\\\n" }' requirements.txt`
-echo $REQUIREMENTS
-sed -i 's|__CLEEP_REQUIREMENTS__|'"$REQUIREMENTS"'|g' debian/preinst
+# Bake requirements.txt into preinst as a heredoc body → pip install -r (not argv).
+# preinst runs before .deb unpack, so the file cannot come from the package payload.
+python3 <<'PY'
+from pathlib import Path
+
+preinst = Path("debian/preinst")
+reqs_path = Path("requirements.txt")
+marker = "__CLEEP_REQUIREMENTS__"
+eof_token = "CLEEP_REQUIREMENTS_EOF"
+
+reqs = reqs_path.read_text()
+if eof_token in reqs:
+    raise SystemExit(
+        "requirements.txt must not contain %%s (heredoc terminator)" %% eof_token
+    )
+text = preinst.read_text()
+if marker not in text:
+    raise SystemExit("debian/preinst missing %%s marker" %% marker)
+preinst.write_text(text.replace(marker, reqs.rstrip("\n"), 1))
+print(reqs)
+PY
 echo ----- requirements changes
-head -n 38 debian/preinst | tail -n 3
+grep -n -A2 -E 'REQFILE|pip install|-r "\$REQFILE"|CLEEP_REQUIREMENTS_EOF' debian/preinst | head -n 40
 echo -----
 PACKAGES=`cat packages.list | paste -sd "," -`
 sed -i 's|__CLEEP_PACKAGES__|'"$PACKAGES"'|g' debian/control
