@@ -190,7 +190,8 @@ PY
 echo ----- requirements changes
 grep -n -A2 -E 'REQFILE|pip install|-r "\$REQFILE"|CLEEP_REQUIREMENTS_EOF' debian/preinst | head -n 40
 echo -----
-PACKAGES=`cat packages.list | paste -sd "," -`
+# Skip blank lines and # comments (dpkg Depends cannot contain comment text).
+PACKAGES=`grep -vE '^\s*(#|$)' packages.list | paste -sd "," -`
 sed -i 's|__CLEEP_PACKAGES__|'"$PACKAGES"'|g' debian/control
 echo ----- control changes
 cat debian/control | grep "^Depends:"

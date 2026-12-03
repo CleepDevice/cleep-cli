@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.5]
+
+- `corebuild`: ignore blank/`#` lines in `packages.list` when filling debian `Depends` (comments were breaking `dpkg-gencontrol`)
+
 # [1.50.4]
 
 ## Changed
