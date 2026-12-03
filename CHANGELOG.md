@@ -1,5 +1,11 @@
 # Cleep-cli
 
+# [1.50.6]
+
+- `corebuild`: bake `requirements.txt` / `packages.list` in Python (not a nested shell heredoc) and fail if the built `.deb` preinst still has `__CLEEP_REQUIREMENTS__`
+- `corebuild`: restore `debian/preinst` + `debian/control` from git before bake so rebuilds stay idempotent
+- `corebuild`: fail fast if `packages.list` is empty or `Depends` still has `#` / placeholder / empty fields after substitution
+
 # [1.50.5]
 
 - `corebuild`: ignore blank/`#` lines in `packages.list` when filling debian `Depends` (comments were breaking `dpkg-gencontrol`)

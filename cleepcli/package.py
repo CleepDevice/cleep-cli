@@ -3,20 +3,24 @@
 
 import sys
 import os
-from .console import EndlessConsole, Console
 import logging
 import time
-from . import config
-from .check import Check
-from .docs import Docs
-from .test import Test
-from github import Github
-from zipfile import ZipFile, ZIP_DEFLATED
-from tempfile import NamedTemporaryFile
 import json
 import copy
 import hashlib
+import shutil
+import subprocess
+import tempfile
 import requests
+from zipfile import ZipFile, ZIP_DEFLATED
+from tempfile import NamedTemporaryFile
+from github import Github
+
+from . import config
+from .check import Check
+from .console import EndlessConsole, Console
+from .docs import Docs
+from .test import Test
 
 
 class Package:
@@ -93,137 +97,208 @@ fi
             return False
         return True
 
+    def __bake_core_debian_files(self, repo_dir):
+        """
+        Fill debian/preinst requirements marker and debian/control Depends from
+        packages.list. Must run from a prepared tree (after clean / version sed).
+
+        Args:
+            repo_dir (str): Cleep core repository root
+        """
+        marker = "__CLEEP_REQUIREMENTS__"
+        eof_token = "CLEEP_REQUIREMENTS_EOF"
+        preinst_path = os.path.join(repo_dir, "debian", "preinst")
+        reqs_path = os.path.join(repo_dir, "requirements.txt")
+        packages_path = os.path.join(repo_dir, "packages.list")
+        control_path = os.path.join(repo_dir, "debian", "control")
+
+        with open(reqs_path, "r") as fdesc:
+            reqs = fdesc.read()
+        if eof_token in reqs:
+            raise Exception("requirements.txt must not contain %s" % eof_token)
+        with open(preinst_path, "r") as fdesc:
+            preinst = fdesc.read()
+        if marker not in preinst:
+            raise Exception("debian/preinst missing %s marker" % marker)
+        with open(preinst_path, "w") as fdesc:
+            fdesc.write(preinst.replace(marker, reqs.rstrip("\n"), 1))
+        with open(preinst_path, "r") as fdesc:
+            baked = fdesc.read()
+        if marker in baked:
+            raise Exception("Failed to bake requirements into debian/preinst")
+        self.logger.info(
+            "Baked %d requirement lines into debian/preinst",
+            len([line for line in reqs.splitlines() if line.strip()]),
+        )
+
+        packages = []
+        with open(packages_path, "r") as fdesc:
+            for line in fdesc:
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                packages.append(stripped)
+        if not packages:
+            raise Exception("packages.list produced an empty Depends list")
+        packages_csv = ",".join(packages)
+        with open(control_path, "r") as fdesc:
+            control = fdesc.read()
+        if "__CLEEP_PACKAGES__" not in control:
+            raise Exception("debian/control missing __CLEEP_PACKAGES__ placeholder")
+        control = control.replace("__CLEEP_PACKAGES__", packages_csv, 1)
+        with open(control_path, "w") as fdesc:
+            fdesc.write(control)
+        depends_line = next(
+            (line for line in control.splitlines() if line.startswith("Depends:")),
+            "",
+        )
+        self.logger.info(depends_line)
+        if (
+            "#" in depends_line
+            or "__CLEEP_PACKAGES__" in depends_line
+            or ",," in depends_line
+            or depends_line.endswith(",")
+        ):
+            raise Exception("debian/control Depends looks invalid: %s" % depends_line)
+
+    def __verify_deb_preinst_baked(self, deb_path):
+        """
+        Fail if the built .deb still contains the requirements placeholder.
+
+        Args:
+            deb_path (str): path to cleep_*.deb
+        """
+        ctrl_dir = tempfile.mkdtemp(prefix="cleep-deb-ctrl-")
+        try:
+            subprocess.check_call(
+                ["dpkg-deb", "-e", deb_path, ctrl_dir],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.STDOUT,
+            )
+            preinst_path = os.path.join(ctrl_dir, "preinst")
+            with open(preinst_path, "r") as fdesc:
+                preinst = fdesc.read()
+            if "__CLEEP_REQUIREMENTS__" in preinst:
+                raise Exception(
+                    "Built deb preinst still contains __CLEEP_REQUIREMENTS__ "
+                    "(requirements bake did not reach the package)"
+                )
+            self.logger.info(
+                "Verified baked requirements in %s preinst",
+                os.path.basename(deb_path),
+            )
+        finally:
+            shutil.rmtree(ctrl_dir, ignore_errors=True)
+
     def build_cleep(self):
         """
         Build cleep debian package
         """
         self.logger.info("Building Cleep package...")
-        cmd = """
+        repo_dir = config.REPO_DIR
+
+        # Phase 1: clean + version sed (shell). Restore debian templates so rebuilds
+        # stay idempotent after a previous bake mutated preinst/control.
+        prepare_cmd = """
+set -e
 SENTRY_DSN=`printenv SENTRY_DSN`
 echo $SENTRY_DSN
-
 if [ -z "$SENTRY_DSN" ]; then
-    echo 
     echo "ERROR: sentry DSN not defined, please set an environment variable called SENTRY_DSN with valid data"
-    echo
     exit 1
 fi
-
-# Check command result
-# $1: command result (usually $?)
-# $2: awaited command result
-# $3: error message
-checkResult() {
-    if [ $1 -ne $2 ]
-    then
-        msg=$3
-        if [ -z "$1" ]; then
-            msg="see output log"
-        fi
-        echo -e "Error occured: $msg."
-        exit 1
-    fi
-}
-
-# clean all files
 clean() {
     echo `pwd`
-    rm -rf build
-    rm -rf .pybuild
-    rm -rf debian/cleep
-    rm -rf debian/*debhelper*
-    rm -rf ../cleep_*_armhf.*
-    rm -rf tmp
+    rm -rf build .pybuild debian/cleep debian/*debhelper* ../cleep_*_armhf.* tmp
 }
-
-# jump in cleep root directory
 cd "%s"
-
-# clean previous build
 clean
-
-# check python version
-VERSION=`head -n 1 debian/changelog | awk '{ gsub("[\(\)]","",$2); print $2 }'`
-PYTHON_VERSION=`cat cleep/__init__.py | grep $VERSION | wc -l`
-if [ "$PYTHON_VERSION" -ne "1" ]
-then
-    echo
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git checkout -- debian/preinst debian/control 2>/dev/null || true
+fi
+VERSION=`head -n 1 debian/changelog | cut -d'(' -f2 | cut -d')' -f1`
+PYTHON_VERSION=`grep -c "$VERSION" cleep/__init__.py || true`
+if [ "$PYTHON_VERSION" -ne "1" ]; then
     echo "ERROR: python version is not the same than debian version, please update cleep/__init__.py __version__ to $VERSION"
-    echo
     exit 1
 fi
-
-# generate /etc/default/cleep.conf
 mkdir tmp
-touch tmp/cleep.conf
-echo "SENTRY_DSN=$SENTRY_DSN" >> tmp/cleep.conf
+echo "SENTRY_DSN=$SENTRY_DSN" > tmp/cleep.conf
 echo "----- sentry dsn"
 echo $SENTRY_DSN | cut -f1 -d@
 echo "-----"
-
-# update debian scripts for this release
 sed -i "s/__CLEEP_VERSION__/$VERSION/g" debian/preinst
 echo ----- version changes
 head -n 9 debian/preinst | tail -n 3
 echo -----
-# Bake requirements.txt into preinst as a heredoc body → pip install -r (not argv).
-# preinst runs before .deb unpack, so the file cannot come from the package payload.
-python3 <<'PY'
-from pathlib import Path
+grep -q '__CLEEP_REQUIREMENTS__' debian/preinst
+grep -q '__CLEEP_PACKAGES__' debian/control
+        """ % (repo_dir,)
 
-preinst = Path("debian/preinst")
-reqs_path = Path("requirements.txt")
-marker = "__CLEEP_REQUIREMENTS__"
-eof_token = "CLEEP_REQUIREMENTS_EOF"
+        self.__endless_command_running = True
+        c = EndlessConsole(
+            prepare_cmd, self.__console_callback, self.__console_end_callback
+        )
+        c.start()
+        while self.__endless_command_running:
+            time.sleep(0.25)
+        if self.__endless_command_return_code != 0:
+            self.logger.error("corebuild prepare failed")
+            return False
 
-reqs = reqs_path.read_text()
-if eof_token in reqs:
-    raise SystemExit(
-        "requirements.txt must not contain %%s (heredoc terminator)" %% eof_token
-    )
-text = preinst.read_text()
-if marker not in text:
-    raise SystemExit("debian/preinst missing %%s marker" %% marker)
-preinst.write_text(text.replace(marker, reqs.rstrip("\n"), 1))
-print(reqs)
-PY
-echo ----- requirements changes
-grep -n -A2 -E 'REQFILE|pip install|-r "\$REQFILE"|CLEEP_REQUIREMENTS_EOF' debian/preinst | head -n 40
-echo -----
-# Skip blank lines and # comments (dpkg Depends cannot contain comment text).
-PACKAGES=`grep -vE '^\s*(#|$)' packages.list | paste -sd "," -`
-sed -i 's|__CLEEP_PACKAGES__|'"$PACKAGES"'|g' debian/control
-echo ----- control changes
-cat debian/control | grep "^Depends:"
-echo -----
+        # Phase 2: bake requirements + Depends in Python (reliable vs nested shell heredoc).
+        try:
+            self.__bake_core_debian_files(repo_dir)
+        except Exception as error:
+            self.logger.exception("corebuild bake failed: %s", error)
+            return False
 
-# build Cleep application
+        # Phase 3: debuild + sha256
+        build_cmd = """
+set -e
+checkResult() {
+    if [ $1 -ne $2 ]; then
+        echo -e "Error occured: $3."
+        exit 1
+    fi
+}
+cd "%s"
 debuild -us -uc
 checkResult $? 0 "Failed to build deb package"
-
-# clean python stuff
-rm -rf cleep.egg-info
-rm -rf pycleep.egg-info/
-rm -rf tmp/
-
-# jump in build output
+rm -rf cleep.egg-info pycleep.egg-info/ tmp/
 cd ".."
+VERSION=`head -n 1 "%s/debian/changelog" | cut -d'(' -f2 | cut -d')' -f1`
+DEB=`ls -A1 cleep_${VERSION}_armhf.deb`
+SHA256="cleep_${VERSION}_armhf.sha256"
+sha256sum "$DEB" > "$SHA256"
+echo "Built $DEB"
+echo "$DEB" > /tmp/cleep-corebuild-last-deb
+        """ % (
+            repo_dir,
+            repo_dir,
+        )
 
-# collect variables
-DEB=`ls -A1 cleep* | grep \.deb`
-# ARCHIVE=cleep_$VERSION.deb
-SHA256="cleep_"$VERSION"_armhf.sha256"
-sha256sum $DEB > $SHA256
-        """ % (config.REPO_DIR)
         self.__endless_command_running = True
-        c = EndlessConsole(cmd, self.__console_callback, self.__console_end_callback)
+        c = EndlessConsole(
+            build_cmd, self.__console_callback, self.__console_end_callback
+        )
         c.start()
-
         while self.__endless_command_running:
             time.sleep(0.25)
 
         self.logger.debug("Return code: %s" % self.__endless_command_return_code)
         if self.__endless_command_return_code != 0:
+            return False
+
+        try:
+            with open("/tmp/cleep-corebuild-last-deb", "r") as fdesc:
+                deb_name = fdesc.read().strip()
+            deb_path = os.path.join(repo_dir, "..", deb_name)
+            if not os.path.isfile(deb_path):
+                deb_path = os.path.join(os.path.dirname(repo_dir), deb_name)
+            self.__verify_deb_preinst_baked(deb_path)
+        except Exception as error:
+            self.logger.exception("corebuild deb verification failed: %s", error)
             return False
 
         return True
@@ -258,9 +333,7 @@ sha256sum $DEB > $SHA256
             self.logger.exception('Error deleting tag "%s"' % tag_name)
             return False
 
-    def publish_cleep(
-        self, version, prerelease, tag, force=False, skip_existing=False
-    ):
+    def publish_cleep(self, version, prerelease, tag, force=False, skip_existing=False):
         """
         Publish cleep version on github
 
