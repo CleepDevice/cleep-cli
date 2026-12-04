@@ -122,6 +122,24 @@ def test_module_scripts_do_not_restart_backend(handler):
     )
 
 
+def test_module_asset_do_not_restart_backend(handler):
+    h, executor = handler
+    path = os.path.join(config.MODULES_SRC, "audio", "asset", "connected.wav")
+    h.on_any_event(FileModifiedEvent(path))
+    executor.note_change.assert_called_once_with(
+        module="audio", frontend=False, backend=False
+    )
+
+
+def test_module_bin_restarts_backend(handler):
+    h, executor = handler
+    path = os.path.join(config.MODULES_SRC, "ngrok", "bin", "ngrok")
+    h.on_any_event(FileModifiedEvent(path))
+    executor.note_change.assert_called_once_with(
+        module="ngrok", frontend=False, backend=True
+    )
+
+
 def test_module_frontend_is_queued(handler):
     h, executor = handler
     path = os.path.join(config.MODULES_SRC, "audio", "frontend", "desc.json")

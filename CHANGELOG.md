@@ -1,9 +1,15 @@
 # Cleep-cli
 
+# [1.50.8]
+
+- `modsync` / watch: also sync `asset/`, `bin/`, `firmwares/` to `/var/opt/cleep/modules/{asset,bin,firmwares}/<module>` (parity with package install)
+- Watch: `asset`/`firmwares` changes do not restart Cleep (like `scripts`); `bin` changes trigger backend restart
+
 # [1.50.7]
 
 - `modcheckback` / `modbuild`: validate `MODULE_BOARD_INCLUDE` / `MODULE_BOARD_EXCLUDE` (mutually exclusive) and emit `board_requires` in `module.json`
 - Module scaffold documents optional board include/exclude constants
+- `modssync --run-scripts`: run `preinst` in uninstall mode (same as InstallManifest.phase_mode)
 
 # [1.50.6]
 

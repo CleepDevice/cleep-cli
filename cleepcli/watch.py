@@ -36,15 +36,18 @@ def _is_under(path, root):
 
 # One observer.schedule() = one inotify instance. Keep that count low
 # (kernel default is often 128) by using recursive watches on a few roots.
-MODULE_CONTENT_DIRS = ("backend", "frontend", "scripts")
+# Same trees as package install / modsync (except tests/docs).
+MODULE_CONTENT_DIRS = ("backend", "frontend", "scripts", "asset", "bin", "firmwares")
+# Synced without restarting Cleep (read on demand / next install / flash).
+MODULE_NO_RESTART_DIRS = ("scripts", "asset", "firmwares")
 
 
 def iter_watch_roots():
     """
     Yield (path, recursive) pairs to schedule on the observer.
 
-    Core/html/bin are watched recursively. Modules watch only backend,
-    frontend and scripts so .git under each app is never registered.
+    Core/html/bin are watched recursively. Modules watch content dirs only
+    so .git under each app is never registered.
     """
     for root in (config.CORE_SRC, config.HTML_SRC, config.BIN_SRC):
         if os.path.isdir(root):
@@ -64,7 +67,7 @@ def iter_watch_roots():
         module_path = os.path.join(config.MODULES_SRC, name)
         if not os.path.isdir(module_path):
             continue
-        # Non-recursive: see backend/frontend/scripts appear without watching .git
+        # Non-recursive: see content dirs appear without watching .git
         yield module_path, False
         for sub in MODULE_CONTENT_DIRS:
             content = os.path.join(module_path, sub)
@@ -129,8 +132,8 @@ class ActionsExecutor(Thread):
         """
         Remember a source change. The sync runs once writes stay quiet.
 
-        Scripts-only edits set neither frontend nor backend: files are synced
-        and Cleep is left running (install scripts are not re-run on watch).
+        Scripts/asset/firmwares-only edits set neither frontend nor backend:
+        files are synced and Cleep is left running.
 
         The first change of a batch notifies the UI immediately so the wait
         for the quiet period is visible.
@@ -177,7 +180,7 @@ class ActionsExecutor(Thread):
                 if not self.cleep.restart_frontend():
                     self.cleep.notify_sync_failed()
             else:
-                # Scripts-only: files synced, Cleep keeps running
+                # scripts/asset/firmwares-only: files synced, Cleep keeps running
                 self.cleep.notify_sync_done()
         except Exception:
             self.cleep.notify_sync_failed()
@@ -403,7 +406,7 @@ class CleepHandler(FileSystemEventHandler):
         Returns:
             module name (string) or None if nothing found
         """
-        pattern = r"^%s/(.*?)/(?:frontend|backend|scripts)(?:/.*)?$" % (
+        pattern = r"^%s/(.*?)/(?:frontend|backend|scripts|asset|bin|firmwares)(?:/.*)?$" % (
             re.escape(config.MODULES_SRC)
         )
         # self.logger.debug('Module pattern: %s' % pattern)
@@ -466,21 +469,28 @@ class CleepHandler(FileSystemEventHandler):
 
         return False
 
-    def __change_on_scripts(self, event):
+    def __change_on_no_restart(self, event):
         """
-        Detect change on module install scripts
+        Detect change on trees synced without restarting Cleep.
+
+        scripts / asset / firmwares: next install, on-demand read, or flash.
         """
-        pattern = r"^%s/(?:.*?)/scripts(?:/.*)?$" % (re.escape(config.MODULES_SRC))
+        dirs = "|".join(MODULE_NO_RESTART_DIRS)
+        pattern = r"^%s/(?:.*?)/(?:%s)(?:/.*)?$" % (
+            re.escape(config.MODULES_SRC),
+            dirs,
+        )
         path = self._event_path(event)
         return bool(path and re.search(pattern, path))
 
     def _queue_change(self, event):
         frontend = self.__change_on_frontend(event)
-        scripts = self.__change_on_scripts(event)
+        no_restart = self.__change_on_no_restart(event)
         module = self.__change_on_module(event)
         core = module is None and self.__change_on_core(event)
-        # Scripts are synced for the next install; they do not reload Cleep.
-        backend = not frontend and not scripts
+        # scripts/asset/firmwares are synced without reloading Cleep.
+        # bin/ is treated as backend so services pick up new binaries.
+        backend = not frontend and not no_restart
         if module:
             self.logger.debug('  Change on module "%s"' % module)
             self.actions_executor.note_change(

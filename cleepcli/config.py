@@ -63,6 +63,10 @@ MODULES_SRC = '%s/modules' % REPO_DIR
 MODULES_DST = '/opt/cleep/modules'
 MODULES_HTML_DST = '%s/js/modules' % HTML_DST
 MODULES_SCRIPTS_DST = '/opt/cleep/scripts'
+# Runtime trees filled at package install (and by modsync in developer mode)
+MODULES_ASSET_DST = '/var/opt/cleep/modules/asset'
+MODULES_BIN_DST = '/var/opt/cleep/modules/bin'
+MODULES_FIRMWARE_DST = '/var/opt/cleep/modules/firmwares'
 
 BIN_SRC = '%s/bin' % REPO_DIR
 BIN_DST = '/usr/bin'

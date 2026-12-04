@@ -105,7 +105,16 @@ rsync -av "%(REPO_DIR)s/medias/sounds" "%(MEDIA_DST)s/sounds/" --delete
         self.logger.info("Sync all done (%d module(s))", len(modules))
         return True
 
-    def module_sync(self, module_name, backend=True, frontend=True, scripts=True):
+    def module_sync(
+        self,
+        module_name,
+        backend=True,
+        frontend=True,
+        scripts=True,
+        asset=True,
+        bin_=True,
+        firmwares=True,
+    ):
         """
         Copy specified module content to valid execution location
 
@@ -114,6 +123,9 @@ rsync -av "%(REPO_DIR)s/medias/sounds" "%(MEDIA_DST)s/sounds/" --delete
             backend (bool): sync backend/ when True
             frontend (bool): sync frontend/ when True
             scripts (bool): sync scripts/ when True
+            asset (bool): sync asset/ → MODULES_ASSET_DST/<module> when True
+            bin_ (bool): sync bin/ → MODULES_BIN_DST/<module> when True
+            firmwares (bool): sync firmwares/ → MODULES_FIRMWARE_DST/<module> when True
         """
         if not os.path.exists(os.path.join(config.MODULES_SRC, module_name)):
             self.logger.error('Module "%s" doesn\'t exist [%s]' % (module_name, os.path.join(config.MODULES_SRC, module_name)))
@@ -125,6 +137,12 @@ rsync -av "%(REPO_DIR)s/medias/sounds" "%(MEDIA_DST)s/sounds/" --delete
         mod_frontend_dst = os.path.join(config.MODULES_HTML_DST, module_name)
         mod_scripts_src = os.path.join(config.MODULES_SRC, module_name, 'scripts/')
         mod_scripts_dst = os.path.join(config.MODULES_SCRIPTS_DST, module_name)
+        mod_asset_src = os.path.join(config.MODULES_SRC, module_name, 'asset/')
+        mod_asset_dst = os.path.join(config.MODULES_ASSET_DST, module_name)
+        mod_bin_src = os.path.join(config.MODULES_SRC, module_name, 'bin/')
+        mod_bin_dst = os.path.join(config.MODULES_BIN_DST, module_name)
+        mod_fw_src = os.path.join(config.MODULES_SRC, module_name, 'firmwares/')
+        mod_fw_dst = os.path.join(config.MODULES_FIRMWARE_DST, module_name)
 
         parts = []
         if backend:
@@ -148,6 +166,27 @@ if [ -d "%(SCRIPTS_SRC)s" ]; then
     rsync -av "%(SCRIPTS_SRC)s" "%(SCRIPTS_DST)s" --delete --exclude "*__pycache__*"
 fi
 """ % {'SCRIPTS_SRC': mod_scripts_src, 'SCRIPTS_DST': mod_scripts_dst})
+        if asset:
+            parts.append("""
+if [ -d "%(ASSET_SRC)s" ]; then
+    /bin/mkdir -p "%(ASSET_DST)s"
+    rsync -av "%(ASSET_SRC)s" "%(ASSET_DST)s/" --delete
+fi
+""" % {'ASSET_SRC': mod_asset_src, 'ASSET_DST': mod_asset_dst})
+        if bin_:
+            parts.append("""
+if [ -d "%(BIN_SRC)s" ]; then
+    /bin/mkdir -p "%(BIN_DST)s"
+    rsync -av "%(BIN_SRC)s" "%(BIN_DST)s/" --delete
+fi
+""" % {'BIN_SRC': mod_bin_src, 'BIN_DST': mod_bin_dst})
+        if firmwares:
+            parts.append("""
+if [ -d "%(FW_SRC)s" ]; then
+    /bin/mkdir -p "%(FW_DST)s"
+    rsync -av "%(FW_SRC)s" "%(FW_DST)s/" --delete --exclude ".build" --exclude ".dist"
+fi
+""" % {'FW_SRC': mod_fw_src, 'FW_DST': mod_fw_dst})
 
         if not parts:
             return True
@@ -190,7 +229,6 @@ fi
             from cleep.core import CleepModule
             from cleep.modules.update.install.install_app_manifest import (
                 InstallManifest,
-                MODE_INSTALL,
             )
             from cleep.libs.internals.cleepfilesystem import CleepFilesystem
         except ImportError as exc:
@@ -211,7 +249,7 @@ fi
                 fs,
                 logger=self.logger,
             )
-            runner.run(data, mode=MODE_INSTALL)
+            runner.run(data, mode=InstallManifest.phase_mode(phase))
             return True
         except Exception as exc:
             self.logger.error("Error running %s: %s", manifest_path, exc)
