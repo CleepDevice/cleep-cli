@@ -14,8 +14,17 @@ try:
     from cleep.common import CATEGORIES
 
     APP_CATEGORIES_CHECK_DISABLED = False
-except:
+except Exception:
     APP_CATEGORIES_CHECK_DISABLED = True
+
+try:
+    from cleep.libs.internals.tools import RASPBERRY_PI_REVISIONS, build_board_requires
+
+    APP_BOARD_REQUIRES_CHECK_DISABLED = False
+except Exception:
+    RASPBERRY_PI_REVISIONS = {}
+    build_board_requires = None
+    APP_BOARD_REQUIRES_CHECK_DISABLED = True
 import re
 import inspect
 import glob
@@ -627,6 +636,7 @@ overgeneral-exceptions=Exception
 
         """
         check = self.__check_backend_constants(class_, module_author)
+        board_requires = check.pop("board_requires", [])
 
         return {
             "metadata": {
@@ -646,6 +656,7 @@ overgeneral-exceptions=Exception
                 },
                 "price": getattr(class_, "MODULE_PRICE", None),
                 "label": getattr(class_, "MODULE_LABEL", class_.__name__),
+                "board_requires": board_requires,
             },
             "errors": check["errors"],
             "warnings": check["warnings"],
@@ -742,6 +753,7 @@ overgeneral-exceptions=Exception
         out = {
             "errors": [],
             "warnings": [],
+            "board_requires": [],
         }
 
         # MODULE_AUTHOR
@@ -914,6 +926,48 @@ overgeneral-exceptions=Exception
         )
         if msg:
             out["errors"].append(msg)
+
+        # MODULE_BOARD_INCLUDE / MODULE_BOARD_EXCLUDE → board_requires
+        board_include = getattr(class_, "MODULE_BOARD_INCLUDE", []) or []
+        board_exclude = getattr(class_, "MODULE_BOARD_EXCLUDE", []) or []
+        msg = self.__check_constant(
+            {
+                "name": "MODULE_BOARD_INCLUDE",
+                "type": list,
+                "value": board_include,
+                "empty": True,
+            }
+        )
+        if msg:
+            out["errors"].append(msg)
+        msg = self.__check_constant(
+            {
+                "name": "MODULE_BOARD_EXCLUDE",
+                "type": list,
+                "value": board_exclude,
+                "empty": True,
+            }
+        )
+        if msg:
+            out["errors"].append(msg)
+
+        if board_include and board_exclude:
+            out["errors"].append(
+                "MODULE_BOARD_INCLUDE and MODULE_BOARD_EXCLUDE are mutually exclusive"
+            )
+        elif APP_BOARD_REQUIRES_CHECK_DISABLED:
+            if board_include or board_exclude:
+                logging.warn(
+                    "Cleep module is not installed. Raspberry Pi board_requires "
+                    "validation is disabled"
+                )
+        else:
+            try:
+                out["board_requires"] = build_board_requires(
+                    include=board_include, exclude=board_exclude
+                )
+            except ValueError as error:
+                out["errors"].append(str(error))
 
         return out
 

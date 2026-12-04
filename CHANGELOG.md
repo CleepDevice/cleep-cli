@@ -1,5 +1,10 @@
 # Cleep-cli
 
+# [1.50.7]
+
+- `modcheckback` / `modbuild`: validate `MODULE_BOARD_INCLUDE` / `MODULE_BOARD_EXCLUDE` (mutually exclusive) and emit `board_requires` in `module.json`
+- Module scaffold documents optional board include/exclude constants
+
 # [1.50.6]
 
 - `corebuild`: bake `requirements.txt` / `packages.list` in Python (not a nested shell heredoc) and fail if the built `.deb` preinst still has `__CLEEP_REQUIREMENTS__`

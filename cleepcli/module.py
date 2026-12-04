@@ -299,6 +299,9 @@ class %(MODULE_NAME_CAPITALIZED)s(%(BASE_CLASS)s):
     MODULE_AUTHOR = 'TODO'
     MODULE_VERSION = '0.0.0'  # semver; bump when you release
     MODULE_DEPS = %(MODULE_DEPS)s  # other Cleep apps required at runtime, e.g. ['gpio']
+    # Optional market board filters (RASPBERRY_PI_REVISIONS keys). Mutually exclusive.
+    # MODULE_BOARD_INCLUDE = ['a020d3']  # whitelist only these boards
+    # MODULE_BOARD_EXCLUDE = ['0002', '000e']  # blacklist these boards
     MODULE_DESCRIPTION = %(MODULE_DESCRIPTION)s  # short one-line summary
     MODULE_LONGDESCRIPTION = %(MODULE_LONGDESCRIPTION)s  # longer description for the market page
     MODULE_TAGS = %(MODULE_TAGS)s  # keywords for market search

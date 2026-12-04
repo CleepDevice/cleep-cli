@@ -59,6 +59,85 @@ def test_check_constant_ok(check):
     )
 
 
+def test_check_backend_constants_board_include(check):
+    class Mod:
+        MODULE_AUTHOR = "Cleep"
+        MODULE_DESCRIPTION = "desc"
+        MODULE_LONGDESCRIPTION = "long"
+        MODULE_CATEGORY = "APPLICATION"
+        MODULE_DEPS = []
+        MODULE_VERSION = "1.0.0"
+        MODULE_TAGS = ["gpio"]
+        MODULE_URLINFO = "https://example.com"
+        MODULE_URLHELP = "https://example.com"
+        MODULE_URLSITE = "https://example.com"
+        MODULE_URLBUGS = "https://example.com"
+        MODULE_BOARD_INCLUDE = ["a020d3"]
+        MODULE_BOARD_EXCLUDE = []
+
+    with patch("cleepcli.check.APP_CATEGORIES_CHECK_DISABLED", True), patch(
+        "cleepcli.check.APP_BOARD_REQUIRES_CHECK_DISABLED", False
+    ), patch(
+        "cleepcli.check.build_board_requires",
+        return_value=["a020d3"],
+    ) as build:
+        result = check._Check__check_backend_constants(Mod)
+    assert result["errors"] == []
+    assert result["board_requires"] == ["a020d3"]
+    build.assert_called_once_with(include=["a020d3"], exclude=[])
+
+
+def test_check_backend_constants_board_mutual_exclusion(check):
+    class Mod:
+        MODULE_AUTHOR = "Cleep"
+        MODULE_DESCRIPTION = "desc"
+        MODULE_LONGDESCRIPTION = "long"
+        MODULE_CATEGORY = "APPLICATION"
+        MODULE_DEPS = []
+        MODULE_VERSION = "1.0.0"
+        MODULE_TAGS = ["gpio"]
+        MODULE_URLINFO = None
+        MODULE_URLHELP = None
+        MODULE_URLSITE = None
+        MODULE_URLBUGS = None
+        MODULE_BOARD_INCLUDE = ["a020d3"]
+        MODULE_BOARD_EXCLUDE = ["0002"]
+
+    with patch("cleepcli.check.APP_CATEGORIES_CHECK_DISABLED", True):
+        result = check._Check__check_backend_constants(Mod)
+    assert any("mutually exclusive" in err for err in result["errors"])
+
+
+def test_build_metadata_includes_board_requires(check):
+    class Mod:
+        MODULE_AUTHOR = "Cleep"
+        MODULE_DESCRIPTION = "desc"
+        MODULE_LONGDESCRIPTION = "long"
+        MODULE_CATEGORY = "APPLICATION"
+        MODULE_DEPS = []
+        MODULE_VERSION = "1.0.0"
+        MODULE_TAGS = []
+        MODULE_COUNTRY = None
+        MODULE_URLINFO = None
+        MODULE_URLHELP = None
+        MODULE_URLSITE = None
+        MODULE_URLBUGS = None
+        MODULE_PRICE = None
+        MODULE_LABEL = "Mod"
+        MODULE_BOARD_INCLUDE = []
+        MODULE_BOARD_EXCLUDE = ["000e"]
+
+    with patch("cleepcli.check.APP_CATEGORIES_CHECK_DISABLED", True), patch(
+        "cleepcli.check.APP_BOARD_REQUIRES_CHECK_DISABLED", False
+    ), patch(
+        "cleepcli.check.build_board_requires",
+        return_value=["!000e"],
+    ):
+        result = check._Check__build_metadata(Mod)
+    assert result["metadata"]["board_requires"] == ["!000e"]
+    assert result["errors"] == []
+
+
 def test_check_desc_json_valid(check, tmp_path):
     path = tmp_path / "desc.json"
     path.write_text(
