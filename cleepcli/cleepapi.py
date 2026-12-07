@@ -4,6 +4,7 @@
 import sys
 import os
 import logging
+import time
 from . import config
 from .console import Console
 import requests
@@ -20,6 +21,13 @@ DEFAULT_RPC_URLS = (
 # Local commands (frontend restart, docs, CI) use this socket so they
 # stay available when TCP requires the Cleep password.
 LOCAL_SOCKET_PATH = '/run/cleep/rpc.sock'
+
+# Default budgets for RPC / external HTTP. requests without timeout can hang forever.
+DEFAULT_HTTP_TIMEOUT = 30.0
+# Doc generation for large modules (developer) regularly exceeds 30s.
+DOC_HTTP_TIMEOUT = 120.0
+DEFAULT_HTTP_RETRIES = 3
+TRANSIENT_HTTP_STATUS = (408, 429, 500, 502, 503, 504)
 
 
 def resolve_rpc_url(urls=None, timeout=3.0):
@@ -62,6 +70,64 @@ def local_socket_available(path=None):
     Return True when the local Cleep RPC socket exists.
     """
     return os.path.exists(path or LOCAL_SOCKET_PATH)
+
+
+def http_request(
+    method,
+    url,
+    *,
+    timeout=DEFAULT_HTTP_TIMEOUT,
+    retries=DEFAULT_HTTP_RETRIES,
+    backoff=0.5,
+    verify=True,
+    **kwargs,
+):
+    """
+    HTTP request with an explicit timeout and retries on transient failures.
+
+    Retries on connection/timeout errors and on 408/429/5xx responses.
+    Useful for GitHub and other external endpoints that flake under CI load.
+    """
+    logger = logging.getLogger("CleepApi")
+    attempts = max(1, int(retries))
+    last_error = None
+    resp = None
+
+    for attempt in range(attempts):
+        try:
+            resp = requests.request(
+                method, url, timeout=timeout, verify=verify, **kwargs
+            )
+            if resp.status_code in TRANSIENT_HTTP_STATUS and attempt < attempts - 1:
+                logger.debug(
+                    "Transient HTTP %s on %s %s (attempt %s/%s), retrying",
+                    resp.status_code,
+                    method,
+                    url,
+                    attempt + 1,
+                    attempts,
+                )
+                time.sleep(backoff * (2 ** attempt))
+                continue
+            return resp
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as error:
+            last_error = error
+            if attempt < attempts - 1:
+                logger.debug(
+                    "HTTP %s %s failed (%s), retrying (%s/%s)",
+                    method,
+                    url,
+                    error,
+                    attempt + 1,
+                    attempts,
+                )
+                time.sleep(backoff * (2 ** attempt))
+                continue
+            raise
+
+    if resp is not None:
+        return resp
+    raise last_error or Exception("HTTP request failed")
 
 
 def _http_path(url):
@@ -314,7 +380,7 @@ class CleepApi():
         """
         url = urllib.parse.urljoin(self.get_doc_url, module_name)
 
-        (status_code, resp) = self.__get(url)
+        (status_code, resp) = self.__get(url, timeout=DOC_HTTP_TIMEOUT)
 
         if status_code != 200:
             raise Exception("Unable to call cleep %s endpoint" % url)
@@ -334,19 +400,20 @@ class CleepApi():
         """
         url = urllib.parse.urljoin(self.check_doc_url, module_name)
 
-        (status_code, resp) = self.__get(url)
+        (status_code, resp) = self.__get(url, timeout=DOC_HTTP_TIMEOUT)
 
         if status_code != 200:
             raise Exception("Unable to call cleep %s endpoint" % url)
         return resp
 
-    def __post(self, url, data):
+    def __post(self, url, data, timeout=DEFAULT_HTTP_TIMEOUT):
         """
         Post data to specified url
 
         Args:
             url (string): request url
             data (dict): request data
+            timeout (float): request timeout in seconds
 
         Returns:
             tuple: post response::
@@ -358,9 +425,13 @@ class CleepApi():
         try:
             self.logger.debug("POST url: %s", url)
             if local_socket_available():
-                resp = request_over_local_socket('POST', url, json_body=data)
+                resp = self.__local_socket_with_retry(
+                    "POST", url, json_body=data, timeout=timeout
+                )
             else:
-                resp = requests.post(url, json=data, verify=False)
+                resp = http_request(
+                    "POST", url, json=data, verify=False, timeout=timeout
+                )
             resp_data = resp.json()
             self.logger.debug('Response[%s]: %s', resp.status_code, resp_data)
             return (resp.status_code, resp_data)
@@ -370,12 +441,13 @@ class CleepApi():
             else:
                 self.logger.error('Error occured while requesting POST "%s": %s' % (url, str(e)))
 
-    def __get(self, url):
+    def __get(self, url, timeout=DEFAULT_HTTP_TIMEOUT):
         """
         Get data to specified url
 
         Args:
             url (string): request url
+            timeout (float): request timeout in seconds
 
         Returns:
             tuple: get response::
@@ -387,9 +459,9 @@ class CleepApi():
         try:
             self.logger.debug("GET url: %s", url)
             if local_socket_available():
-                resp = request_over_local_socket('GET', url)
+                resp = self.__local_socket_with_retry("GET", url, timeout=timeout)
             else:
-                resp = requests.get(url, verify=False)
+                resp = http_request("GET", url, verify=False, timeout=timeout)
             resp_data = resp.json()
             self.logger.debug('Response[%s]: %s', resp.status_code, resp_data)
             return (resp.status_code, resp_data)
@@ -400,3 +472,33 @@ class CleepApi():
                 self.logger.error('Error occured while requesting GET "%s": %s' % (url, str(e)))
 
         return (404, {})
+
+    def __local_socket_with_retry(
+        self, method, url, *, json_body=None, timeout=DEFAULT_HTTP_TIMEOUT, retries=DEFAULT_HTTP_RETRIES, backoff=0.5
+    ):
+        """
+        Local socket RPC with retries (Cleep may briefly drop the socket on restart).
+        """
+        attempts = max(1, int(retries))
+        last_error = None
+        for attempt in range(attempts):
+            try:
+                return request_over_local_socket(
+                    method, url, json_body=json_body, timeout=timeout
+                )
+            except (OSError, TimeoutError, Exception) as error:
+                # Broad catch: unix socket can raise ConnectionRefusedError / BrokenPipe
+                # while Cleep is restarting after a sync.
+                last_error = error
+                if attempt >= attempts - 1:
+                    break
+                self.logger.debug(
+                    "Local socket %s %s failed (%s), retrying (%s/%s)",
+                    method,
+                    url,
+                    error,
+                    attempt + 1,
+                    attempts,
+                )
+                time.sleep(backoff * (2 ** attempt))
+        raise last_error or Exception("Local socket request failed")

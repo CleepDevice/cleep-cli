@@ -218,7 +218,7 @@ class Test():
         """
         return os.path.join(config.MODULES_SRC, module_name)
 
-    def __coverage_simple_command(self, path, coverage_command, coverage_options='', coverage_file=None, timeout=5.0, quiet=True):
+    def __coverage_simple_command(self, path, coverage_command, coverage_options='', coverage_file=None, timeout=30.0, quiet=True):
         coverage_file = 'COVERAGE_FILE=%s ' % coverage_file if coverage_file else ''
         
         cmd = """
@@ -423,8 +423,9 @@ PYTHONPATH=. python3 -m pytest --tb=short -ra -m "not functional" tests -k "%s"
         start = int(time.time())
         repo_dir = self.__get_core_repo_path()
 
-        # clear previous results (run from repo root where .coverage is written)
-        if self.__coverage_simple_command(repo_dir, 'erase') == False:
+        # clear previous results (run from repo root where .coverage is written).
+        # 30s: Pi CI can be slow right after mandatory modssync / heavy pip I/O.
+        if self.__coverage_simple_command(repo_dir, 'erase', timeout=30.0) == False:
             self.logger.error('Unable to clear previous tests results')
             return False
 

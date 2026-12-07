@@ -13,12 +13,9 @@ from github import Github
 from github.GithubException import BadCredentialsException, UnknownObjectException
 from urllib.parse import quote
 import base64
-from .cleepapi import CleepApi
+from .cleepapi import CleepApi, http_request
 from .tools import is_cleep_running, get_cleep_url
 from semver import Version
-import requests
-
-requests.packages.urllib3.disable_warnings()
 
 
 class Docs:
@@ -230,13 +227,18 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
     def __generate_module_docs_by_command_line(self, module_name):
         """
         Generate module docs by command line
+
+        Note:
+            ``Console.command`` defaults to a 2s kill timeout which is far too
+            short for ``cleep --cidoc`` on large modules (e.g. developer).
         """
         self.logger.debug("Get module docs by command line")
         console = Console()
-        resp = console.command(f"cleep --cidoc={module_name}")
+        # Large modules (developer, etc.) need well more than the 2s default.
+        resp = console.command(f"cleep --cidoc={module_name}", timeout=120.0)
         self.logger.debug("Resp: %s", resp)
 
-        if resp["returncode"] != 0:
+        if resp["returncode"] != 0 or resp.get("killed"):
             self.logger.error("Unable to generate %s doc: %s", module_name, resp)
             raise Exception(f"Error occured generating {module_name} documentation")
 
@@ -711,7 +713,14 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
         try:
             url = self.BASE_APP_DOC_URL % {"module_name": module_name}
             self.logger.debug("App doc url: %s", url)
-            resp = requests.get(url, headers={"Content-Type": "application/json"})
+            # External GitHub raw: explicit timeout + retries (CI flakes / rate limits).
+            resp = http_request(
+                "GET",
+                url,
+                headers={"Content-Type": "application/json"},
+                timeout=30.0,
+                retries=3,
+            )
 
             resp.raise_for_status()
 

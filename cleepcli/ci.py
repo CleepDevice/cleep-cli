@@ -6,16 +6,19 @@ import zipfile
 import os
 import glob
 import re
-import requests
 import time
 import urllib.parse
 from . import config
 from .console import Console
 from .check import Check
-from .cleepapi import local_socket_available, request_over_local_socket, resolve_rpc_url
+from .cleepapi import (
+    DEFAULT_HTTP_TIMEOUT,
+    http_request,
+    local_socket_available,
+    request_over_local_socket,
+    resolve_rpc_url,
+)
 import subprocess
-
-requests.packages.urllib3.disable_warnings()
 
 
 class Ci:
@@ -64,8 +67,10 @@ class Ci:
         if not re.match("\d+\.\d+\.\d+", module_version):
             raise Exception("Invalid package filename")
         console = Console()
-        resp = console.command('file --keep-going --mime-type "%s"' % package_path)
-        if resp["returncode"] != 0:
+        resp = console.command(
+            'file --keep-going --mime-type "%s"' % package_path, timeout=10.0
+        )
+        if resp["returncode"] != 0 or resp.get("killed"):
             raise Exception("Unable to check file validity")
         filetype = resp["stdout"][0].split(": ")[1].strip()
         self.logger.debug("Filetype=%s" % filetype)
@@ -280,19 +285,32 @@ class Ci:
         self.command_url = urllib.parse.urljoin(base + "/", "command")
         self.health_url = urllib.parse.urljoin(base + "/", "health")
 
-    def _rpc_post(self, payload):
+    def _rpc_post(self, payload, timeout=DEFAULT_HTTP_TIMEOUT):
         """
         POST JSON to Cleep /command (self-signed TLS accepted).
         """
         if local_socket_available():
-            return request_over_local_socket('POST', self.command_url, json_body=payload)
-        return requests.post(self.command_url, json=payload, verify=False)
+            return request_over_local_socket(
+                "POST", self.command_url, json_body=payload, timeout=timeout
+            )
+        return http_request(
+            "POST",
+            self.command_url,
+            json=payload,
+            verify=False,
+            timeout=timeout,
+            retries=3,
+        )
 
-    def _rpc_get(self, url):
+    def _rpc_get(self, url, timeout=DEFAULT_HTTP_TIMEOUT):
         """
         GET Cleep RPC url (self-signed TLS accepted).
         """
-        return requests.get(url, verify=False)
+        if local_socket_available():
+            return request_over_local_socket("GET", url, timeout=timeout)
+        return http_request(
+            "GET", url, verify=False, timeout=timeout, retries=3
+        )
 
     def __wait_for_cleep_process(self, module_name):
         """

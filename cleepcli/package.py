@@ -11,13 +11,13 @@ import hashlib
 import shutil
 import subprocess
 import tempfile
-import requests
 from zipfile import ZipFile, ZIP_DEFLATED
 from tempfile import NamedTemporaryFile
 from github import Github
 
 from . import config
 from .check import Check
+from .cleepapi import http_request
 from .console import EndlessConsole, Console
 from .docs import Docs
 from .test import Test
@@ -87,10 +87,10 @@ fi
         """
 
         c = Console()
-        result = c.command(cmd)
+        result = c.command(cmd, timeout=30.0)
 
         self.logger.debug("Return code: %s" % result["returncode"])
-        if result["returncode"] != 0:
+        if result["returncode"] != 0 or result.get("killed"):
             self.logger.error(
                 "Cleep version mismatch between debian/changelog and cleep/__init__.py"
             )
@@ -318,10 +318,13 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
                 "Authorization": "token %s" % token,
                 "User-Agent": "PyGithub/Python",
             }
-            resp = requests.delete(
+            resp = http_request(
+                "DELETE",
                 "https://api.github.com/repos/%s/%s/git/refs/tags/%s"
                 % (config.GITHUB_ORG, config.GITHUB_REPO, tag_name),
                 headers=headers,
+                timeout=30.0,
+                retries=3,
             )
             if resp.status_code >= 200 and resp.status_code < 300:
                 return True
@@ -385,7 +388,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         )
         self.logger.debug("Cmd = %s" % cmd)
         c = Console()
-        result = c.command(cmd)
+        result = c.command(cmd, timeout=30.0)
         if result["error"]:
             self.logger.error("Unable to read changelog")
         changelog = "\n".join([line.strip() for line in result["stdout"]])

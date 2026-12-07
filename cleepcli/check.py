@@ -1872,15 +1872,13 @@ overgeneral-exceptions=Exception
         console = Console()
         cmd = f"cleep --cicheckdoc={module_name}"
         self.logger.debug("Cmd: %s", cmd)
-        resp = console.command(cmd)
+        # Same trap as cidoc: Console.command defaults to a 2s kill timeout.
+        resp = console.command(cmd, timeout=120.0)
         self.logger.debug("Cmd resp: %s", resp)
 
-        output["error"] = resp.get("returncode", 1) != 0
-        output["message"] = (
-            None
-            if resp.get("returncode", 1) == 0
-            else "Invalid application documentation"
-        )
+        failed = resp.get("killed") or resp.get("returncode", 1) != 0
+        output["error"] = failed
+        output["message"] = None if not failed else "Invalid application documentation"
         output["data"] = json.loads("".join(resp.get("stdout", [])))
 
         return output

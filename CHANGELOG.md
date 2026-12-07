@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.9]
+
+- `coretests`: raise `coverage erase` / simple coverage command timeout from 5s to 30s (avoids false SIGKILL on loaded Pi CI)
+
 # [1.50.8]
 
 - `modsync` / watch: also sync `asset/`, `bin/`, `firmwares/` to `/var/opt/cleep/modules/{asset,bin,firmwares}/<module>` (parity with package install)
