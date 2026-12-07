@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.11]
+
+- `modtestscov` / `modcheckcode --json`: emit a single JSON object on stdout; threshold messages go to stderr so CI `tee` into `cov.json` / `code.json` stays valid for `jq`
+
 # [1.50.10]
 
 - Docs / breaking-changes: generate app docs via live Cleep RPC (`ensure_cleep_rpc` starts `--noro` if needed) instead of `cleep --cidoc` under a Console kill-timeout — fixes empty `-9` failures on heavy apps (e.g. `developer`) after `cimodinstall` stops Cleep

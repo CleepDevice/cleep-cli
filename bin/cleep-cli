@@ -553,19 +553,26 @@ def modtestscov(module, missing, threshold, as_json, quiet):
     try:
         res = t.module_tests_coverage(module, missing, as_json, quiet=quiet)
         if as_json:
-            logging.info(json.dumps(res))
-
-            # threshold
+            # One JSON object on stdout only — CI tees this into cov.json for jq.
+            # Threshold / abuse messages must not pollute stdout (basicConfig → stdout).
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
             if threshold > 0 and res['score'] < threshold:
-                logging.info('Code confidence does not respect requirements (>=%s)' % threshold)
+                print(
+                    'Code confidence does not respect requirements (>=%s)' % threshold,
+                    file=sys.stderr,
+                )
                 sys.exit(1)
-
-            # detect abused no cover usage
             for info in res['files']:
                 if not is_file_coverage_valid(info):
                     sys.exit(1)
         else:
             logging.info(res)
+            if threshold > 0 and res['score'] < threshold:
+                logging.info(
+                    'Code confidence does not respect requirements (>=%s)' % threshold
+                )
+                sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
             logging.exception('Module "%s" tests coverage failed:' % module)
@@ -823,7 +830,17 @@ def modcheckcode(module, threshold, as_json, rewrite_pylintrc):
     try:
         res = c.check_code_quality(module, rewrite_pylintrc=rewrite_pylintrc)
         if as_json:
-            logging.info('%s' % json.dumps(res))
+            # One JSON object on stdout only — CI tees this into code.json for jq.
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
+            if len(res['errors']) > 0:
+                sys.exit(1)
+            if threshold > 0 and res['score'] < threshold:
+                print(
+                    'Code quality does not respect requirements (>=%s)' % threshold,
+                    file=sys.stderr,
+                )
+                sys.exit(1)
         else:
             logging.info('Errors:')
             for error in res['errors']:
