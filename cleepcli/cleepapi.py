@@ -4,6 +4,7 @@
 import sys
 import os
 import logging
+import subprocess
 import time
 from . import config
 from .console import Console
@@ -24,8 +25,10 @@ LOCAL_SOCKET_PATH = '/run/cleep/rpc.sock'
 
 # Default budgets for RPC / external HTTP. requests without timeout can hang forever.
 DEFAULT_HTTP_TIMEOUT = 30.0
-# Doc generation for large modules (developer) regularly exceeds 30s.
-DOC_HTTP_TIMEOUT = 120.0
+# Single /doc HTTP call — heavy apps on Pi can take several minutes.
+DOC_HTTP_TIMEOUT = 480.0
+# Cold start + inventory + doc ready (developer on Pi CI agent).
+CLEEP_BOOT_TIMEOUT = 480.0
 DEFAULT_HTTP_RETRIES = 3
 TRANSIENT_HTTP_STATUS = (408, 429, 500, 502, 503, 504)
 
@@ -70,6 +73,56 @@ def local_socket_available(path=None):
     Return True when the local Cleep RPC socket exists.
     """
     return os.path.exists(path or LOCAL_SOCKET_PATH)
+
+
+def ensure_cleep_rpc(timeout=CLEEP_BOOT_TIMEOUT):
+    """
+    Ensure Cleep RPC is reachable; start ``cleep --noro`` if nothing is running.
+
+    Prefers a live instance over ``cleep --cidoc`` (full cold boot + kill for one
+    HTTP GET). Safe to call repeatedly — returns as soon as ``/health`` answers.
+
+    Args:
+        timeout (float): max seconds to wait for RPC after start
+
+    Returns:
+        str: reachable RPC base URL
+
+    Raises:
+        Exception: if RPC is still unreachable after ``timeout``
+    """
+    from .tools import is_cleep_running
+
+    logger = logging.getLogger("CleepApi")
+    try:
+        return resolve_rpc_url(timeout=2.0)
+    except Exception:
+        pass
+
+    if not is_cleep_running():
+        logger.info("Starting Cleep (--noro) for RPC…")
+        subprocess.Popen(
+            ["cleep", "--noro"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    else:
+        logger.info("Cleep process present — waiting for RPC…")
+
+    deadline = time.time() + float(timeout)
+    last_error = None
+    while time.time() < deadline:
+        try:
+            return resolve_rpc_url(timeout=2.0)
+        except Exception as error:
+            last_error = error
+            time.sleep(2.0)
+
+    raise Exception(
+        "Cleep RPC not ready after %.0fs (doc/breaking-changes need a live instance): %s"
+        % (timeout, last_error)
+    )
 
 
 def http_request(

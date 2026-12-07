@@ -1,5 +1,12 @@
 # Cleep-cli
 
+# [1.50.10]
+
+- Docs / breaking-changes: generate app docs via live Cleep RPC (`ensure_cleep_rpc` starts `--noro` if needed) instead of `cleep --cidoc` under a Console kill-timeout — fixes empty `-9` failures on heavy apps (e.g. `developer`) after `cimodinstall` stops Cleep
+- Doc / Cleep boot budgets raised to **8 minutes** (`DOC_HTTP_TIMEOUT` / `CLEEP_BOOT_TIMEOUT` = 480s) for Pi CI
+- `is_cleep_running`: also detect python-shebang `cleep` processes; `get_cleep_url` maps `0.0.0.0` → `127.0.0.1` and imports `ast`
+- Clearer error when breaking-changes fails because documentation could not be generated
+
 # [1.50.9]
 
 - `coretests`: raise `coverage erase` / simple coverage command timeout from 5s to 30s (avoids false SIGKILL on loaded Pi CI)

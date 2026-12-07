@@ -7,7 +7,7 @@ from .console import AdvancedConsole, Console
 import logging
 from . import config
 from . import tools as Tools
-from .cleepapi import CleepApi
+from .cleepapi import CleepApi, CLEEP_BOOT_TIMEOUT
 import importlib
 
 try:
@@ -1873,7 +1873,7 @@ overgeneral-exceptions=Exception
         cmd = f"cleep --cicheckdoc={module_name}"
         self.logger.debug("Cmd: %s", cmd)
         # Same trap as cidoc: Console.command defaults to a 2s kill timeout.
-        resp = console.command(cmd, timeout=120.0)
+        resp = console.command(cmd, timeout=CLEEP_BOOT_TIMEOUT)
         self.logger.debug("Cmd resp: %s", resp)
 
         failed = resp.get("killed") or resp.get("returncode", 1) != 0

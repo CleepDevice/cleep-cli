@@ -13,8 +13,7 @@ from github import Github
 from github.GithubException import BadCredentialsException, UnknownObjectException
 from urllib.parse import quote
 import base64
-from .cleepapi import CleepApi, http_request
-from .tools import is_cleep_running, get_cleep_url
+from .cleepapi import CleepApi, http_request, ensure_cleep_rpc, CLEEP_BOOT_TIMEOUT
 from semver import Version
 
 
@@ -202,45 +201,71 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
 
     def generate_module_docs(self, module_name):
         """
-        Generate module API documentation from sources
+        Generate module API documentation from sources via Cleep RPC.
 
-        Args:
-            module_name (string): module name
-
-        Returns:
-            object: documentation (json)
+        Starts ``cleep --noro`` when needed (``cimodinstall`` kills Cleep in
+        ``finally``). Avoids ``cleep --cidoc`` which cold-boots the whole
+        inventory under a Console kill-timeout — empty stdout and ``-9`` on Pi CI
+        for heavy apps like ``developer``.
         """
-        if is_cleep_running():
+        self.logger.info(
+            "Generating %s documentation (Cleep RPC — required for breaking-changes / moddoc)",
+            module_name,
+        )
+        try:
             return self.__generate_module_docs_by_api_call(module_name)
-        return self.__generate_module_docs_by_command_line(module_name)
+        except Exception as error:
+            self.logger.error("Unable to generate %s documentation: %s", module_name, error)
+            raise Exception(
+                "Error generating %s documentation via Cleep RPC: %s"
+                % (module_name, error)
+            ) from error
 
     def __generate_module_docs_by_api_call(self, module_name):
         """
-        Generate module docs by api call
+        Ensure Cleep RPC is up, then GET /doc/<module> (retry while apps load).
         """
-        self.logger.debug("Get module docs by api call")
-        rpc_url = get_cleep_url()
+        rpc_url = ensure_cleep_rpc()
         self.logger.debug("Cleep RPC url: %s", rpc_url)
         cleepapi = CleepApi(rpc_url)
-        return cleepapi.get_documentation(module_name)
+
+        # RPC can accept /health before inventory has finished loading apps.
+        deadline = time.time() + CLEEP_BOOT_TIMEOUT
+        last_error = None
+        while time.time() < deadline:
+            try:
+                return cleepapi.get_documentation(module_name)
+            except Exception as error:
+                last_error = error
+                self.logger.debug(
+                    "Documentation endpoint not ready for %s yet: %s",
+                    module_name,
+                    error,
+                )
+                time.sleep(2.0)
+        raise Exception(
+            "Documentation endpoint for %s not ready after %.0fs: %s"
+            % (module_name, CLEEP_BOOT_TIMEOUT, last_error)
+        )
 
     def __generate_module_docs_by_command_line(self, module_name):
         """
-        Generate module docs by command line
-
-        Note:
-            ``Console.command`` defaults to a 2s kill timeout which is far too
-            short for ``cleep --cidoc`` on large modules (e.g. developer).
+        Legacy fallback: ``cleep --cidoc`` (full cold boot). Prefer RPC path.
         """
-        self.logger.debug("Get module docs by command line")
+        self.logger.warning(
+            "Falling back to cleep --cidoc=%s (slow; prefer live RPC)", module_name
+        )
         console = Console()
-        # Large modules (developer, etc.) need well more than the 2s default.
-        resp = console.command(f"cleep --cidoc={module_name}", timeout=120.0)
+        resp = console.command(f"cleep --cidoc={module_name}", timeout=CLEEP_BOOT_TIMEOUT)
         self.logger.debug("Resp: %s", resp)
 
         if resp["returncode"] != 0 or resp.get("killed"):
-            self.logger.error("Unable to generate %s doc: %s", module_name, resp)
-            raise Exception(f"Error occured generating {module_name} documentation")
+            detail = "killed by timeout" if resp.get("killed") else resp
+            self.logger.error("Unable to generate %s doc: %s", module_name, detail)
+            raise Exception(
+                "Error generating %s documentation (cidoc %s)"
+                % (module_name, detail)
+            )
 
         return json.loads("".join(resp["stdout"]))
 
@@ -569,7 +594,13 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
         """
         errors = []
         warnings = []
-        new_doc = self.generate_module_docs(module_name)
+        try:
+            new_doc = self.generate_module_docs(module_name)
+        except Exception as error:
+            raise Exception(
+                "Breaking-changes check could not generate current %s documentation: %s"
+                % (module_name, error)
+            ) from error
         old_doc = self.__get_latest_app_doc_file_from_url(module_name)
 
         self.logger.debug("Old doc (from repo): %s", old_doc)

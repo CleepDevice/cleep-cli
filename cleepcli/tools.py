@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
    
+import ast
 import binascii
 from passlib.utils import pbkdf2
 import base64
@@ -321,16 +322,39 @@ def cidr_to_netmask(cidr):
 
 def is_cleep_running():
     """
-    Return True if cleep is running
+    Return True if the Cleep daemon process is running.
+
+    Matches process name ``cleep`` and python launches whose cmdline is the
+    ``cleep`` entrypoint (shebang scripts often show up as ``python3``).
+    Ignores ``cleep-cli`` / ``cleepcli``.
     """
-    for proc in psutil.process_iter(['pid', 'name']):
-        if proc.info['name'] == "cleep":
-            return True
+    for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+        try:
+            name = (proc.info.get("name") or "").lower()
+            if name == "cleep":
+                return True
+            cmdline = proc.info.get("cmdline") or []
+            if not cmdline:
+                continue
+            joined = " ".join(cmdline)
+            if "cleep-cli" in joined or "cleepcli" in joined or "/ccli" in joined:
+                continue
+            exe = os.path.basename(cmdline[0])
+            if exe == "cleep":
+                return True
+            # python /path/to/cleep [--noro ...]
+            if len(cmdline) >= 2 and os.path.basename(cmdline[1]) == "cleep":
+                return True
+        except (psutil.Error, IndexError, TypeError):
+            continue
     return False
 
 def get_cleep_url():
     """
-    Return cleep url or None if not running
+    Return Cleep RPC base URL from ``/etc/cleep/cleep.conf``.
+
+    Binds ``0.0.0.0`` / ``::`` are rewritten to localhost so clients can connect.
+    Prefer ``cleepapi.resolve_rpc_url()`` when probing a live instance.
     """
     conf = ConfigParser()
     with open("/etc/cleep/cleep.conf", "r") as fdesc:
@@ -349,6 +373,8 @@ def get_cleep_url():
     ssl_cert = config.get("rpc", {}).get("rpc_cert")
     ssl_enabled = True if ssl_key and ssl_cert else False
     host = config.get("rpc", {}).get("rpc_host", "0.0.0.0")
+    if host in ("0.0.0.0", "::", ""):
+        host = "127.0.0.1"
     port_http = config.get('rpc', {}).get('rpc_port', 80)
     port_https = config.get("rpc", {}).get("rpc_ssl_port", 443)
     port = port_https if ssl_enabled else port_http
