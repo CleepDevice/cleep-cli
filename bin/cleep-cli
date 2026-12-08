@@ -29,9 +29,10 @@ from cleepcli.version import VERSION
 
 if os.getcwd() == '/root/cleep-cli':
     # in dev env, force debug log level by default
-    logging.basicConfig(level=logging.DEBUG, format='%(asctime)s %(levelname)s [%(name)s:%(lineno)d]: %(message)s', stream=sys.stdout)
+    logging.basicConfig(level=logging.DEBUG, format='%(asctime)s %(levelname)s [%(name)s:%(lineno)d]: %(message)s', stream=sys.stderr)
 else:
-    logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stdout)
+    # stderr for human logs — stdout reserved for machine payloads (--json / moddoc)
+    logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stderr)
 
 # install logging trace level
 level = logging.TRACE = logging.DEBUG - 5
@@ -684,7 +685,9 @@ def moddoc(module):
     try:
         d = Docs()
         docs = d.generate_module_docs(module)
-        logging.info(json.dumps(docs))
+        # One JSON object on stdout only — CI redirects this into app-doc.json.
+        sys.stdout.write(json.dumps(docs) + '\n')
+        sys.stdout.flush()
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
             logging.exception('Get module "%s" doc failed:' % module)

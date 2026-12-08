@@ -1,0 +1,18 @@
+---
+description: CLI flags used by CI must keep a strict stdout/stderr contract
+alwaysApply: true
+---
+
+# CI JSON stdout contract (cleep-cli)
+
+Commands that CI captures into files (`modtestscov --json`, `modcheckcode --json`, …):
+
+1. **Stdout** = one JSON object (or the documented machine payload) only.
+2. **Stderr** = all human logs (basicConfig), threshold messages, coverage abuse errors, diagnostics.
+3. After changing parse/score/path logic used by those commands: add/adjust a **unit test** that would have caught the regression (e.g. relative `backend/foo.py` paths, not a `/foo.py` suffix).
+4. Bump **VERSION + CHANGELOG** in the same change; tell the caller to pin stages / app postinst when CI consumes it.
+
+```text
+❌ BAD — logging.info(threshold) with basicConfig→stdout while CI redirects to cov.json
+✅ GOOD — sys.stdout.write(json.dumps(...)); print(threshold, file=sys.stderr)
+```

@@ -1,5 +1,10 @@
 # Cleep-cli
 
+# [1.50.13]
+
+- Logging goes to **stderr**; `moddoc` writes a single JSON object on stdout so CI `app-doc.json` stays valid for `cimoddocpublish`
+- `cimoddocpublish --docfile`: tolerate a leading log prefix and fail with a clear message if the file is empty/invalid
+
 # [1.50.12]
 
 - `modtestscov`: parse coverage report paths line-anchored (no more `/developer.py` suffix match inside a full path); resolve relative paths against the module root before pragma checks

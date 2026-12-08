@@ -410,6 +410,39 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
 
         return True
 
+    def __load_doc_file(self, doc_file):
+        """
+        Load app documentation JSON from a CI artifact file.
+
+        Accepts a pure JSON file, or a file with leading log noise then one
+        JSON object (legacy ``moddoc`` redirected logging+JSON to the same file).
+        """
+        with open(doc_file, "r", encoding="utf-8") as handle:
+            text = handle.read()
+        if not text.strip():
+            raise Exception("Doc file is empty: %s" % doc_file)
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+        decoder = json.JSONDecoder()
+        for index, char in enumerate(text):
+            if char != "{":
+                continue
+            try:
+                data, _ = decoder.raw_decode(text, index)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(data, dict):
+                self.logger.warning(
+                    "Doc file %s had non-JSON prefix; used first JSON object",
+                    doc_file,
+                )
+                return data
+        raise Exception(
+            "Doc file is not valid JSON (empty or polluted): %s" % doc_file
+        )
+
     def publish_module_docs(
         self,
         module_name,
@@ -444,8 +477,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
             raise Exception("Unable to connect to app doc repository")
 
         if doc_file:
-            with open(doc_file, "r") as doc:
-                documentation = json.load(doc)
+            documentation = self.__load_doc_file(doc_file)
         else:
             documentation = self.generate_module_docs(module_name)
 
