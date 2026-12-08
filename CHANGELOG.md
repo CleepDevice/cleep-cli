@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.12]
+
+- `modtestscov`: parse coverage report paths line-anchored (no more `/developer.py` suffix match inside a full path); resolve relative paths against the module root before pragma checks
+
 # [1.50.11]
 
 - `modtestscov` / `modcheckcode --json`: emit a single JSON object on stdout; threshold messages go to stderr so CI `tee` into `cov.json` / `code.json` stays valid for `jq`

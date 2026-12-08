@@ -30,10 +30,12 @@ def coverage_report_to_dict(stdout):
         'score': 0.0,
     }
 
+    # Line-anchored paths: the old ((?:/.*?)+\\.py) matched a suffix like
+    # "/developer.py" inside "/root/.../backend/developer.py".
     c = AdvancedConsole()
     results = c.find_in_string(
         stdout,
-        r'((?:/.*?)+\.py)\s+(\d+)\s+\d+\s+(\d+)%|^(TOTAL)\s+\d+\s+\d+\s+(\d+)%$',
+        r'^(\S+\.py)\s+(\d+)\s+\d+\s+(\d+)%|^(TOTAL)\s+\d+\s+\d+\s+(\d+)%$',
     )
     for result in results:
         groups = list(filter(None, result[1]))
@@ -59,14 +61,19 @@ def is_file_coverage_valid(coverage_info):
     Returns:
         bool: False if the file is fully uncovered or abuses ``pragma: no cover``
     """
-    if coverage_info['file'].find('__init__.py') != -1:
+    path = coverage_info['file']
+    if path.find('__init__.py') != -1:
         return True
 
     if coverage_info['statements'] == 0 and coverage_info['coverage'] == 100:
-        logging.error('File "%s" fully uncovered by tests' % coverage_info['file'])
+        logging.error('File "%s" fully uncovered by tests' % path)
         return False
 
-    with open(coverage_info['file']) as fdesc:
+    if not os.path.isfile(path):
+        logging.error('Coverage source file not found: "%s"' % path)
+        return False
+
+    with open(path) as fdesc:
         lines = fdesc.readlines()
     lines_count = len(lines)
     max_pragma = max(int(lines_count / 150), 1)
@@ -74,7 +81,7 @@ def is_file_coverage_valid(coverage_info):
     if count_pragma > max_pragma:
         logging.error(
             'Number of allowed "no cover" exceed max allowed (1 per 150 source lines) in "%s"'
-            % coverage_info['file']
+            % path
         )
         return False
 
@@ -386,7 +393,14 @@ PYTHONPATH=. python3 -m pytest --tb=short -ra -m "not functional" tests -k "%s"
         stdout = '\n'.join(report['stdout'])
         if not as_json:
             return stdout
-        return self.__coverage_to_dict(stdout)
+        data = self.__coverage_to_dict(stdout)
+        root = self.__get_module_root_path(module_name)
+        for entry in data['files']:
+            path = entry['file']
+            if not os.path.isabs(path):
+                path = os.path.join(root, path)
+            entry['file'] = os.path.normpath(path)
+        return data
 
     def __get_core_tests_path(self):
         """
