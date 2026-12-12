@@ -46,10 +46,30 @@ def iter_watch_roots():
     """
     Yield (path, recursive) pairs to schedule on the observer.
 
-    Core/html/bin are watched recursively. Modules watch content dirs only
-    so .git under each app is never registered.
+    Core is watched as: non-recursive root + recursive children, skipping
+    REJECTED_DIRS (``tests``, ``__pycache__``, …). A full recursive watch on
+    ``CORE_SRC`` also tracked ``cleep/tests/...``; deleting those fixtures can
+    KeyError inside watchdog's inotify thread and permanently stop core events
+    while module watches keep working.
+
+    Html/bin stay recursive. Modules watch content dirs only so .git under each
+    app is never registered.
     """
-    for root in (config.CORE_SRC, config.HTML_SRC, config.BIN_SRC):
+    if os.path.isdir(config.CORE_SRC):
+        # Top-level .py files (core.py, …) + appearance of new child dirs.
+        yield config.CORE_SRC, False
+        try:
+            core_names = sorted(os.listdir(config.CORE_SRC))
+        except OSError:
+            core_names = []
+        for name in core_names:
+            if name in CleepHandler.REJECTED_DIRS:
+                continue
+            child = os.path.join(config.CORE_SRC, name)
+            if os.path.isdir(child):
+                yield child, True
+
+    for root in (config.HTML_SRC, config.BIN_SRC):
         if os.path.isdir(root):
             yield root, True
 
@@ -299,12 +319,19 @@ class CleepHandler(FileSystemEventHandler):
         """
         Add watches when a new module or module content dir appears.
 
-        Core/html/bin are already recursive, so new dirs there need no schedule.
+        Core root is non-recursive (rejected children like tests/ are skipped),
+        so a new first-level dir under CORE_SRC must be scheduled here. Html/bin
+        stay fully recursive at schedule time.
         """
         if not path or self._rejected_path(path):
             return
         parent = os.path.dirname(path)
         name = os.path.basename(path)
+        core_root = os.path.abspath(config.CORE_SRC)
+        if os.path.abspath(parent) == core_root:
+            if name not in self.REJECTED_DIRS and os.path.isdir(path):
+                self._schedule(path, recursive=True)
+            return
         modules_root = os.path.abspath(config.MODULES_SRC)
         if os.path.abspath(parent) == modules_root:
             self._schedule_module(path)

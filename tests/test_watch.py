@@ -28,6 +28,7 @@ def test_skips_module_git_and_watches_content_dirs():
         bin_dir = os.path.join(repo, "bin")
         modules = os.path.join(repo, "modules")
         os.makedirs(os.path.join(core, "libs"))
+        os.makedirs(os.path.join(core, "tests", "modules", "module1"))
         os.makedirs(html)
         os.makedirs(bin_dir)
         os.makedirs(os.path.join(modules, "audio", ".git", "objects", "ab"))
@@ -47,7 +48,11 @@ def test_skips_module_git_and_watches_content_dirs():
     paths = {path for path, _recursive in roots}
     recursive = {path: recursive for path, recursive in roots}
     assert core in paths
-    assert recursive[core] is True
+    # Core root is non-recursive; children (libs) are recursive; tests/ skipped.
+    assert recursive[core] is False
+    assert os.path.join(core, "libs") in paths
+    assert recursive[os.path.join(core, "libs")] is True
+    assert os.path.join(core, "tests") not in paths
     assert html in paths
     assert bin_dir in paths
     assert modules in paths
@@ -59,8 +64,8 @@ def test_skips_module_git_and_watches_content_dirs():
     assert recursive[os.path.join(modules, "audio", "backend")] is True
     assert not any(".git" in path.split(os.sep) for path in paths)
     assert not any(path.endswith(os.path.join("audio", "tests")) for path in paths)
-    # 3 core trees + modules root + module root + 2 content dirs
-    assert len(roots) == 7
+    # core root + libs + html + bin + modules root + module root + 2 content dirs
+    assert len(roots) == 8
 
 
 @pytest.fixture

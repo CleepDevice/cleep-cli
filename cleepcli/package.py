@@ -59,6 +59,35 @@ class Package:
 
         return sha256_hash.hexdigest()
 
+    @staticmethod
+    def __documentation_failure_message(data_documentation):
+        """
+        Build a non-opaque modbuild error from check_module_documentation output.
+
+        Args:
+            data_documentation (dict): result from Check.check_module_documentation
+
+        Returns:
+            str: message including per-command errors when available
+        """
+        message = (data_documentation or {}).get("message") or (
+            "Documentation is invalid. Please fix it before publishing"
+        )
+        data = (data_documentation or {}).get("data") or {}
+        details = []
+        if isinstance(data, dict):
+            for command_name, info in data.items():
+                if not isinstance(info, dict) or info.get("valid") is not False:
+                    continue
+                for err in info.get("errors") or []:
+                    details.append("%s: %s" % (command_name, err))
+        if not details:
+            return message
+        # Cap length so UI toasts / CI logs stay readable.
+        shown = details[:8]
+        suffix = " (+%d more)" % (len(details) - len(shown)) if len(details) > len(shown) else ""
+        return "%s — %s%s" % (message, "; ".join(shown), suffix)
+
     def __console_callback(self, stdout, stderr):
         self.logger.info(
             (stdout if stdout is not None else "")
@@ -634,7 +663,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
             )
         data_documentation = check.check_module_documentation(module_name)
         if data_documentation["error"]:
-            raise Exception("Documentation is invalid. Please fix it before publishing")
+            raise Exception(self.__documentation_failure_message(data_documentation))
         data_breaking_changes = docs.check_module_breaking_changes(module_name)
         if len(data_breaking_changes["errors"]) > 0:
             raise Exception(

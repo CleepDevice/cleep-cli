@@ -1,5 +1,13 @@
 # Cleep-cli
 
+# [1.50.15]
+
+- `watch`: do not recursively watch `cleep/tests/` (and other rejected dirs) under CORE_SRC — deleting test fixtures KeyError’d watchdog’s inotify thread and permanently stopped core sync while module watches kept working
+
+# [1.50.14]
+
+- `modbuild`: include per-command documentation errors in the failure message (no more opaque “Documentation is invalid. Please fix it before publishing”)
+
 # [1.50.13]
 
 - Logging goes to **stderr**; `moddoc` writes a single JSON object on stdout so CI `app-doc.json` stays valid for `cimoddocpublish`
