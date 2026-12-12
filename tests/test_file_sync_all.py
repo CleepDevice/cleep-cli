@@ -4,7 +4,6 @@
 import os
 import shutil
 import tempfile
-
 from unittest.mock import Mock, patch
 
 from cleepcli import config
@@ -83,16 +82,14 @@ def _import_watch_with_fake_watchdog():
 def test_watch_catch_up_calls_sync_all():
     CleepWatchdog = _import_watch_with_fake_watchdog()
 
-    with patch("cleepcli.watch.File") as file_cls, patch(
-        "cleepcli.watch.os.path.exists", return_value=True
-    ), patch("cleepcli.watch.Observer"), patch(
-        "cleepcli.watch.CleepHandler"
-    ) as handler_cls, patch(
-        "cleepcli.watch.ActionsExecutor"
-    ) as executor_cls, patch(
-        "cleepcli.watch.time.sleep", side_effect=KeyboardInterrupt
-    ), patch(
-        "cleepcli.watch.consume_skip_catchup_once", return_value=False
+    with (
+        patch("cleepcli.watch.File") as file_cls,
+        patch("cleepcli.watch.os.path.exists", return_value=True),
+        patch("cleepcli.watch.Observer"),
+        patch("cleepcli.watch.CleepHandler") as handler_cls,
+        patch("cleepcli.watch.ActionsExecutor") as executor_cls,
+        patch("cleepcli.watch.time.sleep", side_effect=KeyboardInterrupt),
+        patch("cleepcli.watch.consume_skip_catchup_once", return_value=False),
     ):
         file_cls.return_value.sync_all.return_value = True
         handler = handler_cls.return_value
@@ -113,14 +110,13 @@ def test_watch_catch_up_calls_sync_all():
 def test_watch_catch_up_fails_when_backend_restart_fails():
     CleepWatchdog = _import_watch_with_fake_watchdog()
 
-    with patch("cleepcli.watch.File") as file_cls, patch(
-        "cleepcli.watch.os.path.exists", return_value=True
-    ), patch("cleepcli.watch.Observer"), patch(
-        "cleepcli.watch.CleepHandler"
-    ) as handler_cls, patch(
-        "cleepcli.watch.ActionsExecutor"
-    ) as executor_cls, patch(
-        "cleepcli.watch.consume_skip_catchup_once", return_value=False
+    with (
+        patch("cleepcli.watch.File") as file_cls,
+        patch("cleepcli.watch.os.path.exists", return_value=True),
+        patch("cleepcli.watch.Observer"),
+        patch("cleepcli.watch.CleepHandler") as handler_cls,
+        patch("cleepcli.watch.ActionsExecutor") as executor_cls,
+        patch("cleepcli.watch.consume_skip_catchup_once", return_value=False),
     ):
         file_cls.return_value.sync_all.return_value = True
         handler_cls.return_value._watched = {"/tmp"}
@@ -136,16 +132,14 @@ def test_watch_catch_up_fails_when_backend_restart_fails():
 def test_watch_skip_catch_up():
     CleepWatchdog = _import_watch_with_fake_watchdog()
 
-    with patch("cleepcli.watch.File") as file_cls, patch(
-        "cleepcli.watch.os.path.exists", return_value=True
-    ), patch("cleepcli.watch.Observer"), patch(
-        "cleepcli.watch.CleepHandler"
-    ) as handler_cls, patch(
-        "cleepcli.watch.ActionsExecutor"
-    ) as executor_cls, patch(
-        "cleepcli.watch.time.sleep", side_effect=KeyboardInterrupt
-    ), patch(
-        "cleepcli.watch.consume_skip_catchup_once", return_value=False
+    with (
+        patch("cleepcli.watch.File") as file_cls,
+        patch("cleepcli.watch.os.path.exists", return_value=True),
+        patch("cleepcli.watch.Observer"),
+        patch("cleepcli.watch.CleepHandler") as handler_cls,
+        patch("cleepcli.watch.ActionsExecutor") as executor_cls,
+        patch("cleepcli.watch.time.sleep", side_effect=KeyboardInterrupt),
+        patch("cleepcli.watch.consume_skip_catchup_once", return_value=False),
     ):
         handler = handler_cls.return_value
         handler._watched = {"/tmp"}
@@ -166,16 +160,14 @@ def test_watch_skip_catch_up():
 def test_watch_consumes_skip_catchup_once_flag():
     CleepWatchdog = _import_watch_with_fake_watchdog()
 
-    with patch("cleepcli.watch.File") as file_cls, patch(
-        "cleepcli.watch.os.path.exists", return_value=True
-    ), patch("cleepcli.watch.Observer"), patch(
-        "cleepcli.watch.CleepHandler"
-    ) as handler_cls, patch(
-        "cleepcli.watch.ActionsExecutor"
-    ) as executor_cls, patch(
-        "cleepcli.watch.time.sleep", side_effect=KeyboardInterrupt
-    ), patch(
-        "cleepcli.watch.consume_skip_catchup_once", return_value=True
+    with (
+        patch("cleepcli.watch.File") as file_cls,
+        patch("cleepcli.watch.os.path.exists", return_value=True),
+        patch("cleepcli.watch.Observer"),
+        patch("cleepcli.watch.CleepHandler") as handler_cls,
+        patch("cleepcli.watch.ActionsExecutor") as executor_cls,
+        patch("cleepcli.watch.time.sleep", side_effect=KeyboardInterrupt),
+        patch("cleepcli.watch.consume_skip_catchup_once", return_value=True),
     ):
         handler = handler_cls.return_value
         handler._watched = {"/tmp"}

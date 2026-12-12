@@ -1,15 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import logging
-import zipfile
-import os
 import glob
+import logging
+import os
 import re
+import subprocess
 import time
 import urllib.parse
+import zipfile
+
 from . import config
-from .console import Console
 from .check import Check
 from .cleepapi import (
     DEFAULT_HTTP_TIMEOUT,
@@ -18,7 +19,7 @@ from .cleepapi import (
     request_over_local_socket,
     resolve_rpc_url,
 )
-import subprocess
+from .console import Console
 
 
 class Ci:
@@ -67,9 +68,7 @@ class Ci:
         if not re.match("\d+\.\d+\.\d+", module_version):
             raise Exception("Invalid package filename")
         console = Console()
-        resp = console.command(
-            'file --keep-going --mime-type "%s"' % package_path, timeout=10.0
-        )
+        resp = console.command('file --keep-going --mime-type "%s"' % package_path, timeout=10.0)
         if resp["returncode"] != 0 or resp.get("killed"):
             raise Exception("Unable to check file validity")
         filetype = resp["stdout"][0].split(": ")[1].strip()
@@ -115,24 +114,14 @@ class Ci:
 
             # special case for custom main module filename
             if checks["file_backend_init_py"] and not checks["file_module_py"]:
-                content = (
-                    zp.read("backend/modules/%s/__init__.py" % module_name)
-                    .decode("utf8")
-                    .strip()
-                )
+                content = zp.read("backend/modules/%s/__init__.py" % module_name).decode("utf8").strip()
                 matches = re.findall(self.APP_FILENAME_PATTERN, content)
-                if (
-                    len(matches) == 1
-                    and "backend/modules/%s/%s.py" % (module_name, matches[0])
-                    in zp.namelist()
-                ):
+                if len(matches) == 1 and "backend/modules/%s/%s.py" % (module_name, matches[0]) in zp.namelist():
                     checks["file_module_py"] = True
 
         self.logger.debug("Checks results: %s" % checks)
         if not all(checks.values()):
-            raise Exception(
-                "Invalid package structure. Make sure to build it with developer application"
-            )
+            raise Exception("Invalid package structure. Make sure to build it with developer application")
 
         return {
             "module_name": module_name,
@@ -140,9 +129,7 @@ class Ci:
             "has_test_requirements": has_tests_requirements,
         }
 
-    def mod_install_sources(
-        self, package_path, package_infos, no_compatibility_check=False
-    ):
+    def mod_install_sources(self, package_path, package_infos, no_compatibility_check=False):
         """
         Install module package (zip archive) sources
 
@@ -155,17 +142,13 @@ class Ci:
             Exception if error occured
         """
         module_name, module_version, has_tests_requirements = package_infos.values()
-        self.logger.info(
-            "Installing application %s v%s..." % (module_name, module_version)
-        )
+        self.logger.info("Installing application %s v%s..." % (module_name, module_version))
 
         cleep_proc = None
         try:
             # start cleep (non blocking)
             self.logger.info("  Starting Cleep...")
-            cleep_proc = subprocess.Popen(
-                ["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE
-            )
+            cleep_proc = subprocess.Popen(["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             time.sleep(15)
             self._bind_rpc()
 
@@ -204,9 +187,7 @@ class Ci:
                 self.__wait_for_cleep_process("update")
                 self.logger.info("  Restarting Cleep...")
                 cleep_proc.kill()
-                cleep_proc = subprocess.Popen(
-                    ["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE
-                )
+                cleep_proc = subprocess.Popen(["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 time.sleep(15)
                 self._bind_rpc()
 
@@ -227,17 +208,13 @@ class Ci:
             resp.raise_for_status()
             resp_json = resp.json()
             if resp_json["error"]:
-                raise Exception(
-                    'Installing "%s" app failed: %s' % (module_name, resp_json)
-                )
+                raise Exception('Installing "%s" app failed: %s' % (module_name, resp_json))
             self.__wait_for_cleep_process(module_name)
 
             # restart cleep
             self.logger.info("  Restarting Cleep...")
             cleep_proc.kill()
-            cleep_proc = subprocess.Popen(
-                ["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE
-            )
+            cleep_proc = subprocess.Popen(["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             time.sleep(15)
             self._bind_rpc()
 
@@ -252,26 +229,16 @@ class Ci:
             if has_tests_requirements:
                 self.logger.info("Installing tests python dependencies...")
                 console = Console()
-                requirements_txt_path = os.path.join(
-                    config.MODULES_SRC, module_name, self.TESTS_REQUIREMENTS_TXT
-                )
-                self.logger.debug(
-                    'Tests requirements.txt path "%s"', requirements_txt_path
-                )
+                requirements_txt_path = os.path.join(config.MODULES_SRC, module_name, self.TESTS_REQUIREMENTS_TXT)
+                self.logger.debug('Tests requirements.txt path "%s"', requirements_txt_path)
                 resp = console.command(
-                    'python3 -m pip install --trusted-host pypi.org -r "%s"'
-                    % requirements_txt_path,
+                    'python3 -m pip install --trusted-host pypi.org -r "%s"' % requirements_txt_path,
                     900,
                 )
                 self.logger.debug("Resp: %s" % resp)
                 if resp["returncode"] != 0:
-                    self.logger.error(
-                        "Error installing tests requirements.txt: %s", resp
-                    )
-                    raise Exception(
-                        "Error installing tests requirements.txt (killed=%s)"
-                        % resp["killed"]
-                    )
+                    self.logger.error("Error installing tests requirements.txt: %s", resp)
+                    raise Exception("Error installing tests requirements.txt (killed=%s)" % resp["killed"])
 
         finally:
             if cleep_proc:
@@ -290,9 +257,7 @@ class Ci:
         POST JSON to Cleep /command (self-signed TLS accepted).
         """
         if local_socket_available():
-            return request_over_local_socket(
-                "POST", self.command_url, json_body=payload, timeout=timeout
-            )
+            return request_over_local_socket("POST", self.command_url, json_body=payload, timeout=timeout)
         return http_request(
             "POST",
             self.command_url,
@@ -308,9 +273,7 @@ class Ci:
         """
         if local_socket_available():
             return request_over_local_socket("GET", url, timeout=timeout)
-        return http_request(
-            "GET", url, verify=False, timeout=timeout, retries=3
-        )
+        return http_request("GET", url, verify=False, timeout=timeout, retries=3)
 
     def __wait_for_cleep_process(self, module_name):
         """
@@ -332,14 +295,10 @@ class Ci:
             module_updates = resp_json["data"].get(module_name)
             self.logger.debug("Updates: %s" % module_updates)
             if not module_updates:
-                raise Exception(
-                    'No "%s" application info in updates data' % module_name
-                )
+                raise Exception('No "%s" application info in updates data' % module_name)
             if module_updates["processing"] == False:
                 if module_updates["update"]["failed"]:
-                    raise Exception(
-                        'Application "%s" installation failed' % module_name
-                    )
+                    raise Exception('Application "%s" installation failed' % module_name)
                 break
 
     def mod_extract_sources(self, package_path, package_infos):
@@ -356,9 +315,7 @@ class Ci:
         module_name, module_version, _ = package_infos.values()
 
         # unzip content
-        self.logger.info(
-            'Extracting archive "%s" to "%s"' % (package_path, self.EXTRACT_DIR)
-        )
+        self.logger.info('Extracting archive "%s" to "%s"' % (package_path, self.EXTRACT_DIR))
         with zipfile.ZipFile(package_path, "r") as package:
             package.extractall(self.EXTRACT_DIR)
 
@@ -367,9 +324,7 @@ class Ci:
         for filepath in glob.glob(self.EXTRACT_DIR + "/**/*.*", recursive=True):
             if filepath.startswith(os.path.join(self.EXTRACT_DIR, "frontend")):
                 dest = filepath.replace(
-                    os.path.join(
-                        self.EXTRACT_DIR, "frontend/js/modules/%s" % module_name
-                    ),
+                    os.path.join(self.EXTRACT_DIR, "frontend/js/modules/%s" % module_name),
                     os.path.join(config.MODULES_SRC, module_name, "frontend"),
                 )
                 self.logger.debug(" -> frontend: %s" % dest)
@@ -392,9 +347,7 @@ class Ci:
                 )
                 self.logger.debug(" -> scripts: %s" % dest)
             else:
-                dest = filepath.replace(
-                    self.EXTRACT_DIR, os.path.join(config.MODULES_SRC, module_name)
-                )
+                dest = filepath.replace(self.EXTRACT_DIR, os.path.join(config.MODULES_SRC, module_name))
                 self.logger.debug(" -> other: %s" % dest)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             os.rename(filepath, dest)

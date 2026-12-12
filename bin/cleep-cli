@@ -4,50 +4,64 @@
 # Note:
 #   Python profiling article: http://www.marinamele.com/7-tips-to-time-python-scripts-and-control-memory-and-cpu-usage
 
+import json
 import logging
-import sys
 import os
 import platform
-import subprocess
-import shutil
-import click
-import json
 import re
-from cleepcli.git import Git
-from cleepcli.module import Module
-from cleepcli.file import File
-from cleepcli.watch import CleepWatchdog
-from cleepcli.watchsvc import WatchService
-from cleepcli.test import Test, is_file_coverage_valid
-from cleepcli.package import Package
-from cleepcli.docs import Docs
+import shutil
+import subprocess
+import sys
+
+import click
+
+import cleepcli.config as config
 from cleepcli.check import Check
 from cleepcli.ci import Ci
+from cleepcli.docs import Docs
+from cleepcli.file import File
+from cleepcli.git import Git
+from cleepcli.module import Module
+from cleepcli.package import Package
 from cleepcli.pico import Pico, PicoError
-import cleepcli.config as config
+from cleepcli.test import Test, is_file_coverage_valid
 from cleepcli.version import VERSION
+from cleepcli.watch import CleepWatchdog
+from cleepcli.watchsvc import WatchService
 
-if os.getcwd() == '/root/cleep-cli':
+if os.getcwd() == "/root/cleep-cli":
     # in dev env, force debug log level by default
-    logging.basicConfig(level=logging.DEBUG, format='%(asctime)s %(levelname)s [%(name)s:%(lineno)d]: %(message)s', stream=sys.stderr)
+    logging.basicConfig(
+        level=logging.DEBUG, format="%(asctime)s %(levelname)s [%(name)s:%(lineno)d]: %(message)s", stream=sys.stderr
+    )
 else:
     # stderr for human logs — stdout reserved for machine payloads (--json / moddoc)
-    logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stderr)
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
 
 # install logging trace level
 level = logging.TRACE = logging.DEBUG - 5
+
+
 def log_logger(self, message, *args, **kwargs):
     if self.isEnabledFor(level):
         self._log(level, message, args, **kwargs)
+
+
 logging.getLoggerClass().trace = log_logger
+
+
 def log_root(msg, *args, **kwargs):
     logging.log(level, msg, *args, **kwargs)
+
+
 logging.addLevelName(level, "TRACE")
 logging.trace = log_root
+
 
 @click.group()
 def core():
     pass
+
 
 def get_core_mods(git=None, branch=None):
     """
@@ -67,7 +81,7 @@ def get_core_mods(git=None, branch=None):
         file_branches = config.load_mandatory_module_branches()
         if file_branches:
             logging.info(
-                'Using per-module branches from %s',
+                "Using per-module branches from %s",
                 config.MANDATORY_MODULES_BRANCHES_FILENAME,
             )
 
@@ -87,9 +101,10 @@ def get_core_mods(git=None, branch=None):
 
     return True
 
+
 @core.command()
 def coreget():
-    """ 
+    """
     Get or update core content from official repository
     """
     g = Git()
@@ -110,18 +125,20 @@ def coreget():
     if not get_core_mods():
         sys.exit(1)
 
+
 @core.command()
 def coresync():
     """
     Synchronize core content between source and execution folders
     """
-    logging.info('Synchronizing core sources...')
+    logging.info("Synchronizing core sources...")
     f = File()
     res = f.core_sync()
 
     if not res:
         sys.exit(1)
-    logging.info('Done')
+    logging.info("Done")
+
 
 @core.command()
 def syncall():
@@ -143,13 +160,14 @@ def syncall():
     if not api.restart_backend():
         sys.exit(1)
 
+
 @core.command()
-@click.option('--coverage', is_flag=True, help='Display coverage report.')
-@click.option('--output', is_flag=True, help='Display tests output.')
-@click.option('--xml', is_flag=True, default=False, help='Use xml reporting instead of default one (report).')
-@click.option('--quiet', is_flag=True, default=True, help='Display or not coverage warnings.')
-@click.option('-p', '--pattern', default=None, help='Run tests on specified file pattern only')
-@click.option('--functional', is_flag=True, help='Run functional tests (real OS binaries) instead of unit tests.')
+@click.option("--coverage", is_flag=True, help="Display coverage report.")
+@click.option("--output", is_flag=True, help="Display tests output.")
+@click.option("--xml", is_flag=True, default=False, help="Use xml reporting instead of default one (report).")
+@click.option("--quiet", is_flag=True, default=True, help="Display or not coverage warnings.")
+@click.option("-p", "--pattern", default=None, help="Run tests on specified file pattern only")
+@click.option("--functional", is_flag=True, help="Run functional tests (real OS binaries) instead of unit tests.")
 def coretests(coverage, output, xml, quiet, pattern, functional):
     """
     Execute core tests
@@ -160,10 +178,11 @@ def coretests(coverage, output, xml, quiet, pattern, functional):
     if not res:
         sys.exit(1)
 
+
 @core.command()
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json')
-@click.option('--xml', is_flag=True, default=False, help='Use xml reporting instead of default one (report).')
-@click.option('--quiet', is_flag=True, default=True, help='Display or not coverage warnings.')
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
+@click.option("--xml", is_flag=True, default=False, help="Use xml reporting instead of default one (report).")
+@click.option("--quiet", is_flag=True, default=True, help="Display or not coverage warnings.")
 def coretestscov(as_json, xml, quiet):
     """
     Display core tests coverage
@@ -173,18 +192,19 @@ def coretestscov(as_json, xml, quiet):
         res = t.core_tests_coverage(as_json=as_json, xml=xml, quiet=quiet)
 
         if as_json:
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
         else:
             logging.info(res)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check frontend failed:')
+            logging.exception("Check frontend failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @core.command()
-@click.option('--publish', is_flag=True, help='Publish documentation to github pages.')
+@click.option("--publish", is_flag=True, help="Publish documentation to github pages.")
 def coredocs(publish):
     """
     Generate and publih core documentation
@@ -195,6 +215,7 @@ def coredocs(publish):
     if not res:
         sys.exit(1)
 
+
 @core.command()
 def cpuprof():
     """
@@ -202,16 +223,17 @@ def cpuprof():
     """
     try:
         import socket
+
         public_ip = socket.gethostbyname(socket.gethostname())
         port = 4000
 
         # stop running process
-        cmd = '/bin/systemctl stop cleep'
+        cmd = "/bin/systemctl stop cleep"
         subprocess.call(cmd, shell=True)
 
         logging.info('Follow live profiler analysis on "http://%s:%s". CTRL-C to stop.' % (public_ip, port))
         cmd = '/usr/local/bin/cprofilev -a "%s" -p %s "/usr/bin/cleep"' % (public_ip, port)
-        logging.debug('Cpuprof cmd: %s' % cmd)
+        logging.debug("Cpuprof cmd: %s" % cmd)
         subprocess.call(cmd, shell=True)
 
     except KeyboardInterrupt:
@@ -219,57 +241,64 @@ def cpuprof():
 
     except:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Error occured during cpuprof:')
+            logging.exception("Error occured during cpuprof:")
 
     finally:
         # restart process
-        cmd = '/bin/systemctl start cleep'
+        cmd = "/bin/systemctl start cleep"
         subprocess.call(cmd, shell=True)
 
+
 @core.command()
-@click.option('--interval', default=10.0, help='Sampling period (in seconds). Default 10 seconds.')
+@click.option("--interval", default=10.0, help="Sampling period (in seconds). Default 10 seconds.")
 def memprof(interval):
     """
     Run memory profiler on cleep
     """
-    MPROF = '/usr/local/bin/mprof'
+    MPROF = "/usr/local/bin/mprof"
 
     try:
         # memory profiling libraries are not installed because it is long to install.
+        import matplotlib
         import memory_profiler
         import psutil
-        import matplotlib
     except:
-        logging.error('Profiling libraries are not installed by cleep-cli. Please run following command: "python3 -m pip install memory-profiler>=0.55.0,psutil>=5.4.6,matplotlib>=2.2.4"')
+        logging.error(
+            'Profiling libraries are not installed by cleep-cli. Please run following command: "python3 -m pip install memory-profiler>=0.55.0,psutil>=5.4.6,matplotlib>=2.2.4"'
+        )
         sys.exit(1)
 
     try:
         # stop running process
-        cmd = '/bin/systemctl stop cleep'
+        cmd = "/bin/systemctl stop cleep"
         subprocess.call(cmd, shell=True)
 
-        logging.info('Memory profiling is running. CTRL-C to stop.')
-        cmd = 'cd /tmp; "%(BIN)s" clean; "%(BIN)s" run --interval %(INTERVAL)s --multiprocess "/usr/bin/cleep"' % {'BIN': MPROF, 'INTERVAL': interval}
-        logging.debug('Memprof cmd: %s' % cmd)
+        logging.info("Memory profiling is running. CTRL-C to stop.")
+        cmd = 'cd /tmp; "%(BIN)s" clean; "%(BIN)s" run --interval %(INTERVAL)s --multiprocess "/usr/bin/cleep"' % {
+            "BIN": MPROF,
+            "INTERVAL": interval,
+        }
+        logging.debug("Memprof cmd: %s" % cmd)
         subprocess.call(cmd, shell=True)
 
     except KeyboardInterrupt:
         # generate output graph
-        graph = '/tmp/cleep_memprof.png'
+        graph = "/tmp/cleep_memprof.png"
         logging.info('Generating memory graph "%s"...' % graph)
-        cmd = 'cd /tmp; "%(BIN)s" plot --output "%(OUTPUT)s"' % {'BIN': MPROF, 'OUTPUT': graph}
-        logging.debug('Memprof cmd: %s' % cmd)
+        cmd = 'cd /tmp; "%(BIN)s" plot --output "%(OUTPUT)s"' % {"BIN": MPROF, "OUTPUT": graph}
+        logging.debug("Memprof cmd: %s" % cmd)
         subprocess.call(cmd, shell=True)
-        logging.info('Done')
+        logging.info("Done")
 
     except:
-        if logging.getLogger().getEffectiveLevel()==logging.DEBUG:
-            logging.exception('Error occured during memprof:')
+        if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
+            logging.exception("Error occured during memprof:")
 
     finally:
         # restart process
-        cmd = '/bin/systemctl start cleep'
+        cmd = "/bin/systemctl start cleep"
         subprocess.call(cmd, shell=True)
+
 
 @core.command()
 @click.pass_context
@@ -279,7 +308,7 @@ def reset(ctx):
     """
     confirm = False
     if os.path.exists(config.CORE_DST) or os.path.exists(config.HTML_DST):
-        if click.confirm('Existing installed Cleep files (not repo!) will be deleted. Confirm ?'):
+        if click.confirm("Existing installed Cleep files (not repo!) will be deleted. Confirm ?"):
             confirm = True
     else:
         confirm = True
@@ -294,11 +323,13 @@ def reset(ctx):
             for module in config.DEFAULT_MODULES:
                 ctx.invoke(modsync, module=module)
         except:
-            logging.exception('Error occured during init:')
+            logging.exception("Error occured during init:")
+
 
 @click.group()
 def mod():
     pass
+
 
 def get_module_name(ctx, param, value):
     module_name = value or None
@@ -306,23 +337,24 @@ def get_module_name(ctx, param, value):
         current_path = os.getcwd()
         if current_path.startswith(config.MODULES_SRC) and not module_name:
             # we are already in module directory and no module specified
-            module_name = current_path.replace(config.MODULES_SRC + '/', '').split('/',1)[0]
+            module_name = current_path.replace(config.MODULES_SRC + "/", "").split("/", 1)[0]
     except:
         pass
 
     if not module_name:
         # prompt for module name
-        module_name = click.prompt('Module name')
+        module_name = click.prompt("Module name")
 
     return module_name
 
+
 @mod.command()
-@click.option('--run-scripts', default=False, is_flag=True, help='Also run preinst.json and postinst.json phase manifests')
+@click.option("--run-scripts", default=False, is_flag=True, help="Also run preinst.json and postinst.json phase manifests")
 def modssync(run_scripts):
     """
     Synchronize all mandatory modules (system, network...)
     """
-    logging.info('Synchronizing mandatory modules...')
+    logging.info("Synchronizing mandatory modules...")
     f = File()
 
     # Install order is only config.MANDATORY_MODULES_ORDER (update first).
@@ -346,10 +378,11 @@ def modssync(run_scripts):
             if not res:
                 sys.exit(1)
 
-    logging.info('Done')
+    logging.info("Done")
+
 
 @mod.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
+@click.option("--module", callback=get_module_name, help="Module name.")
 def modsync(module):
     """
     Synchronize core content between source and execution folders
@@ -360,38 +393,39 @@ def modsync(module):
 
     if not res:
         sys.exit(1)
-    logging.info('Done')
+    logging.info("Done")
+
 
 @mod.command()
-@click.option('--module', prompt='Module name', help='Module name.')
+@click.option("--module", prompt="Module name", help="Module name.")
 @click.option(
-    '--base-class',
-    default='CleepModule',
+    "--base-class",
+    default="CleepModule",
     type=click.Choice(
-        ['CleepModule', 'CleepResources', 'CleepRenderer', 'CleepExternalBus', 'CleepRemoteAccessModule'],
+        ["CleepModule", "CleepResources", "CleepRenderer", "CleepExternalBus", "CleepRemoteAccessModule"],
         case_sensitive=True,
     ),
-    help='Core base class for the application.',
+    help="Core base class for the application.",
 )
 @click.option(
-    '--category',
-    default='APPLICATION',
+    "--category",
+    default="APPLICATION",
     type=click.Choice(
-        ['APPLICATION', 'MOBILE', 'DRIVER', 'HOMEAUTOMATION', 'MEDIA', 'SERVICE', 'HOBBY'],
+        ["APPLICATION", "MOBILE", "DRIVER", "HOMEAUTOMATION", "MEDIA", "SERVICE", "HOBBY"],
         case_sensitive=True,
     ),
-    help='Market category (cleep.common.CATEGORIES).',
+    help="Market category (cleep.common.CATEGORIES).",
 )
-@click.option('--tag', multiple=True, help='MODULE_TAGS entry (repeatable).')
-@click.option('--dep', multiple=True, help='MODULE_DEPS entry (repeatable).')
-@click.option('--description', default=None, help='MODULE_DESCRIPTION (short market summary).')
-@click.option('--long-description', default=None, help='MODULE_LONGDESCRIPTION (market page).')
-@click.option('--url', default=None, help='MODULE_URLSITE (homepage / GitHub / service).')
+@click.option("--tag", multiple=True, help="MODULE_TAGS entry (repeatable).")
+@click.option("--dep", multiple=True, help="MODULE_DEPS entry (repeatable).")
+@click.option("--description", default=None, help="MODULE_DESCRIPTION (short market summary).")
+@click.option("--long-description", default=None, help="MODULE_LONGDESCRIPTION (market page).")
+@click.option("--url", default=None, help="MODULE_URLSITE (homepage / GitHub / service).")
 @click.option(
-    '--firmware',
-    type=click.Choice(['uf2', 'micropython'], case_sensitive=True),
+    "--firmware",
+    type=click.Choice(["uf2", "micropython"], case_sensitive=True),
     default=None,
-    help='Scaffold firmwares/<module>/ (uf2 C/C++ or micropython).',
+    help="Scaffold firmwares/<module>/ (uf2 C/C++ or micropython).",
 )
 def modcreate(module, base_class, category, tag, dep, description, long_description, url, firmware):
     """
@@ -413,8 +447,9 @@ def modcreate(module, base_class, category, tag, dep, description, long_descript
     if not res:
         sys.exit(1)
 
+
 @mod.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
+@click.option("--module", callback=get_module_name, help="Module name.")
 def moddelete(module):
     """
     Delete all installed files for specified module
@@ -426,15 +461,17 @@ def moddelete(module):
         if not res:
             sys.exit(1)
 
+
 @click.group()
 def watchdog():
     pass
 
+
 @watchdog.command()
-@click.option('--quiet', is_flag=True, help='Disable logging.')
-@click.option('--loglevel', default=logging.INFO, help='Logging level (10=DEBUG, 20=INFO, 30=WARN, 40=ERROR).')
-@click.option('--rpc-url', default='https://127.0.0.1:443', help='Cleep RPC url (ex https://ip|host:port')
-@click.option('--skip-catchup', is_flag=True, help='Do not syncall before watching (not recommended).')
+@click.option("--quiet", is_flag=True, help="Disable logging.")
+@click.option("--loglevel", default=logging.INFO, help="Logging level (10=DEBUG, 20=INFO, 30=WARN, 40=ERROR).")
+@click.option("--rpc-url", default="https://127.0.0.1:443", help="Cleep RPC url (ex https://ip|host:port")
+@click.option("--skip-catchup", is_flag=True, help="Do not syncall before watching (not recommended).")
 def watch(quiet, loglevel, rpc_url, skip_catchup):
     """
     Start watchdog that monitors filesystem changes on Cleep sources.
@@ -456,22 +493,21 @@ def watch(quiet, loglevel, rpc_url, skip_catchup):
     if not res:
         sys.exit(1)
 
-@watchdog.command('watchsvc')
+
+@watchdog.command("watchsvc")
 @click.argument(
-    'action',
-    type=click.Choice(
-        ['install', 'uninstall', 'enable', 'disable', 'start', 'stop', 'restart', 'status']
-    ),
+    "action",
+    type=click.Choice(["install", "uninstall", "enable", "disable", "start", "stop", "restart", "status"]),
 )
 @click.option(
-    '--restart-if-active',
+    "--restart-if-active",
     is_flag=True,
-    help='With install: force-restart if already running. Default install also restarts when the unit changed or cleep-cli binary is newer than the running watch.',
+    help="With install: force-restart if already running. Default install also restarts when the unit changed or cleep-cli binary is newer than the running watch.",
 )
 @click.option(
-    '--skip-catchup',
+    "--skip-catchup",
     is_flag=True,
-    help='With start: resume watching without catch-up sync/restart (e.g. after create-app modsync).',
+    help="With start: resume watching without catch-up sync/restart (e.g. after create-app modsync).",
 )
 def watchsvc_cmd(action, restart_if_active, skip_catchup):
     """
@@ -494,40 +530,42 @@ def watchsvc_cmd(action, restart_if_active, skip_catchup):
         cleep-cli watchsvc start --skip-catchup
     """
     svc = WatchService()
-    if action == 'status':
+    if action == "status":
         status = svc.status()
         logging.info(status)
-        if status != 'active':
+        if status != "active":
             sys.exit(1)
         return
 
-    if action == 'install':
+    if action == "install":
         ok = svc.install(restart_if_active=restart_if_active)
-    elif action == 'start':
+    elif action == "start":
         ok = svc.start(skip_catchup=skip_catchup)
     else:
         handlers = {
-            'uninstall': svc.uninstall,
-            'enable': svc.enable,
-            'disable': svc.disable,
-            'stop': svc.stop,
-            'restart': svc.restart,
+            "uninstall": svc.uninstall,
+            "enable": svc.enable,
+            "disable": svc.disable,
+            "stop": svc.stop,
+            "restart": svc.restart,
         }
         ok = handlers[action]()
     if not ok:
         sys.exit(1)
 
+
 @click.group()
 def test():
     pass
 
+
 @test.command()
 @click.pass_context
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('--coverage', is_flag=True, help='Display coverage report.')
-@click.option('--copyto', help='Copy .coverage file to specified dir.')
-@click.option('-p', '--pattern', help='Execute tests matching pattern.')
-@click.option('--functional', is_flag=True, help='Run functional tests (real OS/device) instead of unit tests.')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("--coverage", is_flag=True, help="Display coverage report.")
+@click.option("--copyto", help="Copy .coverage file to specified dir.")
+@click.option("-p", "--pattern", help="Execute tests matching pattern.")
+@click.option("--functional", is_flag=True, help="Run functional tests (real OS/device) instead of unit tests.")
 def modtests(ctx, module, coverage, copyto, pattern, functional):
     """
     Execute module tests
@@ -541,12 +579,13 @@ def modtests(ctx, module, coverage, copyto, pattern, functional):
     if not res:
         sys.exit(1)
 
+
 @test.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('--missing', is_flag=True, help='Display missing statements.')
-@click.option('--threshold', default=0, help='Reject threshold (0-10)')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json')
-@click.option('--quiet', is_flag=True, default=True, help='Display or not coverage warnings.')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("--missing", is_flag=True, help="Display missing statements.")
+@click.option("--threshold", default=0, help="Reject threshold (0-10)")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
+@click.option("--quiet", is_flag=True, default=True, help="Display or not coverage warnings.")
 def modtestscov(module, missing, threshold, as_json, quiet):
     """
     Display module tests coverage summary
@@ -557,23 +596,21 @@ def modtestscov(module, missing, threshold, as_json, quiet):
         if as_json:
             # One JSON object on stdout only — CI tees this into cov.json for jq.
             # Threshold / abuse messages must not pollute stdout (basicConfig → stdout).
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
-            if threshold > 0 and res['score'] < threshold:
+            if threshold > 0 and res["score"] < threshold:
                 print(
-                    'Code confidence does not respect requirements (>=%s)' % threshold,
+                    "Code confidence does not respect requirements (>=%s)" % threshold,
                     file=sys.stderr,
                 )
                 sys.exit(1)
-            for info in res['files']:
+            for info in res["files"]:
                 if not is_file_coverage_valid(info):
                     sys.exit(1)
         else:
             logging.info(res)
-            if threshold > 0 and res['score'] < threshold:
-                logging.info(
-                    'Code confidence does not respect requirements (>=%s)' % threshold
-                )
+            if threshold > 0 and res["score"] < threshold:
+                logging.info("Code confidence does not respect requirements (>=%s)" % threshold)
                 sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
@@ -581,9 +618,11 @@ def modtestscov(module, missing, threshold, as_json, quiet):
         logging.error(str(e))
         sys.exit(1)
 
+
 @click.group()
 def package():
     pass
+
 
 @package.command()
 def corebuild():
@@ -596,38 +635,38 @@ def corebuild():
     if not res:
         sys.exit(1)
 
+
 @package.command()
-@click.option('--version', required=True, help='Version to publish.')
-@click.option('--prerelease', is_flag=True, default=False, help='Pre-release flag')
-@click.option('--tag', required=True, help='Release git tag.')
+@click.option("--version", required=True, help="Version to publish.")
+@click.option("--prerelease", is_flag=True, default=False, help="Pre-release flag")
+@click.option("--tag", required=True, help="Release git tag.")
 @click.option(
-    '--force',
+    "--force",
     is_flag=True,
     default=False,
-    help='If release already exists, replace .deb/.sha256 assets (keep git tag).',
+    help="If release already exists, replace .deb/.sha256 assets (keep git tag).",
 )
 @click.option(
-    '--skip-existing',
+    "--skip-existing",
     is_flag=True,
     default=False,
-    help='If release already exists, exit 0 without uploading.',
+    help="If release already exists, exit 0 without uploading.",
 )
 def corepublish(version, prerelease, tag, force, skip_existing):
     """
     Publish built Cleep debian package
     """
     p = Package()
-    res = p.publish_cleep(
-        version, prerelease, tag, force=force, skip_existing=skip_existing
-    )
+    res = p.publish_cleep(version, prerelease, tag, force=force, skip_existing=skip_existing)
 
     if not res:
         sys.exit(1)
 
+
 @package.command()
 @click.pass_context
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('--ci', is_flag=True, help='CI flag')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("--ci", is_flag=True, help="CI flag")
 def modbuild(ctx, module, ci):
     """
     Build application package
@@ -642,7 +681,7 @@ def modbuild(ctx, module, ci):
     try:
         res = p.build_module(module, ci)
         # stdout = JSON only — developer parses res["stdout"][0] after build
-        sys.stdout.write(json.dumps(res) + '\n')
+        sys.stdout.write(json.dumps(res) + "\n")
         sys.stdout.flush()
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
@@ -650,13 +689,15 @@ def modbuild(ctx, module, ci):
         logging.error(str(e))
         sys.exit(1)
 
+
 @click.group()
 def docs():
     pass
 
+
 @docs.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('--preview', is_flag=True, help='Preview generated api doc as text.')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("--preview", is_flag=True, help="Preview generated api doc as text.")
 def modapidoc(module, preview):
     """
     Generate module api-doc in appropriate format
@@ -667,8 +708,9 @@ def modapidoc(module, preview):
     if not res:
         sys.exit(1)
 
+
 @docs.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
+@click.option("--module", callback=get_module_name, help="Module name.")
 def modapidocpath(module):
     """
     Display generated api-doc archive path
@@ -679,8 +721,9 @@ def modapidocpath(module):
     if not res:
         sys.exit(1)
 
+
 @docs.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
+@click.option("--module", callback=get_module_name, help="Module name.")
 def moddoc(module):
     """
     Get module documentation as json
@@ -689,7 +732,7 @@ def moddoc(module):
         d = Docs()
         docs = d.generate_module_docs(module)
         # One JSON object on stdout only — CI redirects this into app-doc.json.
-        sys.stdout.write(json.dumps(docs) + '\n')
+        sys.stdout.write(json.dumps(docs) + "\n")
         sys.stdout.flush()
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
@@ -697,14 +740,16 @@ def moddoc(module):
         logging.error(str(e))
         sys.exit(1)
 
+
 @click.group()
 def check():
     pass
 
+
 @check.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('--author', help='Module author.')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("--author", help="Module author.")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
 def modcheckbackend(module, author, as_json):
     """
     Check module backend
@@ -714,30 +759,31 @@ def modcheckbackend(module, author, as_json):
         res = c.check_backend(module, author)
         if as_json:
             # stdout = JSON only (developer / CI parse stdout; logs stay on stderr)
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
         else:
-            logging.info('Errors:')
-            for error in res['errors']:
-                logging.info('  - %s' % error)
-            logging.info('Warnings:')
-            for warn in res['warnings']:
-                logging.info('  - %s' % warn)
-            logging.info('Metadata:')
-            logging.info(json.dumps(res['metadata'], sort_keys=True, indent=4))
-            logging.info('Files:')
-            logging.info(json.dumps(res['files'], sort_keys=True, indent=4))
-            if len(res['errors']) > 0:
+            logging.info("Errors:")
+            for error in res["errors"]:
+                logging.info("  - %s" % error)
+            logging.info("Warnings:")
+            for warn in res["warnings"]:
+                logging.info("  - %s" % warn)
+            logging.info("Metadata:")
+            logging.info(json.dumps(res["metadata"], sort_keys=True, indent=4))
+            logging.info("Files:")
+            logging.info(json.dumps(res["files"], sort_keys=True, indent=4))
+            if len(res["errors"]) > 0:
                 sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check backend failed:')
+            logging.exception("Check backend failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @check.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
 def modcheckfrontend(module, as_json):
     """
     Check module frontend
@@ -746,30 +792,31 @@ def modcheckfrontend(module, as_json):
     try:
         res = c.check_frontend(module)
         if as_json:
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
         else:
-            logging.info('Errors:')
-            for error in res['errors']:
-                logging.info('  - %s' % error)
-            logging.info('Warnings:')
-            for warn in res['warnings']:
-                logging.info('  - %s' % warn)
-            logging.info('Files:')
-            logging.info(json.dumps(res['files'], sort_keys=True, indent=4))
-            logging.info('Metadata:')
-            logging.info(json.dumps({'icon': res['icon']}, sort_keys=True, indent=4))
-            if len(res['errors']) > 0:
+            logging.info("Errors:")
+            for error in res["errors"]:
+                logging.info("  - %s" % error)
+            logging.info("Warnings:")
+            for warn in res["warnings"]:
+                logging.info("  - %s" % warn)
+            logging.info("Files:")
+            logging.info(json.dumps(res["files"], sort_keys=True, indent=4))
+            logging.info("Metadata:")
+            logging.info(json.dumps({"icon": res["icon"]}, sort_keys=True, indent=4))
+            if len(res["errors"]) > 0:
                 sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check frontend failed:')
+            logging.exception("Check frontend failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @check.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
 def modcheckscripts(module, as_json):
     """
     Check module scripts
@@ -777,30 +824,31 @@ def modcheckscripts(module, as_json):
     c = Check()
     try:
         res = c.check_scripts(module)
-        logging.debug('res: %s' % res)
+        logging.debug("res: %s" % res)
         if as_json:
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
         else:
-            logging.info('Errors:')
-            for error in res['errors']:
-                logging.info('  - %s' % error)
-            logging.info('Warnings:')
-            for warn in res['warnings']:
-                logging.info('  - %s' % warn)
-            logging.info('Files:')
-            logging.info(json.dumps(res['files'], sort_keys=True, indent=4))
-            if len(res['errors']) > 0:
+            logging.info("Errors:")
+            for error in res["errors"]:
+                logging.info("  - %s" % error)
+            logging.info("Warnings:")
+            for warn in res["warnings"]:
+                logging.info("  - %s" % warn)
+            logging.info("Files:")
+            logging.info(json.dumps(res["files"], sort_keys=True, indent=4))
+            if len(res["errors"]) > 0:
                 sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check scripts failed:')
+            logging.exception("Check scripts failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @check.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
 def modchecktests(module, as_json):
     """
     Check module tests
@@ -809,30 +857,31 @@ def modchecktests(module, as_json):
     try:
         res = c.check_tests(module)
         if as_json:
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
         else:
-            logging.info('Errors:')
-            for error in res['errors']:
-                logging.info('  - %s : %s' % (error['code'], error['msg']))
-            logging.info('Warnings:')
-            for warn in res['warnings']:
-                logging.info('  - %s : %s' % (warn['code'], warn['msg']))
-            logging.info('Files:')
-            logging.info(json.dumps(res['files'], sort_keys=True, indent=4))
-            if len(res['errors']) > 0:
+            logging.info("Errors:")
+            for error in res["errors"]:
+                logging.info("  - %s : %s" % (error["code"], error["msg"]))
+            logging.info("Warnings:")
+            for warn in res["warnings"]:
+                logging.info("  - %s : %s" % (warn["code"], warn["msg"]))
+            logging.info("Files:")
+            logging.info(json.dumps(res["files"], sort_keys=True, indent=4))
+            if len(res["errors"]) > 0:
                 sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check tests failed:')
+            logging.exception("Check tests failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @check.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('--threshold', default=0, help='Reject threshold (0-10)')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json')
-@click.option('-p', '--pylintrc', 'rewrite_pylintrc', is_flag=True, help='Write default .pylintrc file')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("--threshold", default=0, help="Reject threshold (0-10)")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
+@click.option("-p", "--pylintrc", "rewrite_pylintrc", is_flag=True, help="Write default .pylintrc file")
 def modcheckcode(module, threshold, as_json, rewrite_pylintrc):
     """
     Check module code
@@ -842,39 +891,40 @@ def modcheckcode(module, threshold, as_json, rewrite_pylintrc):
         res = c.check_code_quality(module, rewrite_pylintrc=rewrite_pylintrc)
         if as_json:
             # One JSON object on stdout only — CI tees this into code.json for jq.
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
-            if len(res['errors']) > 0:
+            if len(res["errors"]) > 0:
                 sys.exit(1)
-            if threshold > 0 and res['score'] < threshold:
+            if threshold > 0 and res["score"] < threshold:
                 print(
-                    'Code quality does not respect requirements (>=%s)' % threshold,
+                    "Code quality does not respect requirements (>=%s)" % threshold,
                     file=sys.stderr,
                 )
                 sys.exit(1)
         else:
-            logging.info('Errors:')
-            for error in res['errors']:
-                logging.info('  - %s : %s' % (error['code'], error['msg']))
-            logging.info('Warnings:')
-            for warn in res['warnings']:
-                logging.info('  - %s : %s' % (warn['code'], warn['msg']))
-            logging.info('Score: %s' % res['score'])
+            logging.info("Errors:")
+            for error in res["errors"]:
+                logging.info("  - %s : %s" % (error["code"], error["msg"]))
+            logging.info("Warnings:")
+            for warn in res["warnings"]:
+                logging.info("  - %s : %s" % (warn["code"], warn["msg"]))
+            logging.info("Score: %s" % res["score"])
 
-            if len(res['errors']) > 0:
+            if len(res["errors"]) > 0:
                 sys.exit(1)
-            if threshold > 0 and res['score'] < threshold:
-                logging.info('Code quality does not respect requirements (>=%s)' % threshold)
+            if threshold > 0 and res["score"] < threshold:
+                logging.info("Code quality does not respect requirements (>=%s)" % threshold)
                 sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check code failed:')
+            logging.exception("Check code failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @check.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json.')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json.")
 def modcheckchangelog(module, as_json):
     """
     Check module changelog
@@ -883,19 +933,20 @@ def modcheckchangelog(module, as_json):
     try:
         res = c.check_changelog(module)
         if as_json:
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
         else:
-            logging.info('%s' % res)
+            logging.info("%s" % res)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check changelog failed:')
+            logging.exception("Check changelog failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @check.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json.')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json.")
 def modcheckdoc(module, as_json):
     """
     Check module documentation
@@ -905,7 +956,7 @@ def modcheckdoc(module, as_json):
         res = c.check_module_documentation(module)
 
         if as_json:
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
         else:
             message = f'Error: {res.get("message")}' if res.get("error") else "Documentation is valid"
@@ -923,13 +974,14 @@ def modcheckdoc(module, as_json):
             sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check documentation failed:')
+            logging.exception("Check documentation failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @check.command()
-@click.option('--module', callback=get_module_name, help='Module name.')
-@click.option('-j', '--json', 'as_json', is_flag=True, help='Output format as json.')
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json.")
 def modcheckbreakingchanges(module, as_json):
     """
     Check module breaking changes
@@ -939,7 +991,7 @@ def modcheckbreakingchanges(module, as_json):
         res = d.check_module_breaking_changes(module)
 
         if as_json:
-            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
         else:
             if len(res["errors"]) == 0:
@@ -957,17 +1009,19 @@ def modcheckbreakingchanges(module, as_json):
             sys.exit(1)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Check documentation failed:')
+            logging.exception("Check documentation failed:")
         logging.error(str(e))
         sys.exit(1)
+
 
 @click.group()
 def ci():
     pass
 
+
 @ci.command(hidden=True)
-@click.option('--package', prompt='Package path', help='Package path (zip archive).')
-@click.option('--nocompat', is_flag=True, help='Do not check module compatibility (deps only)')
+@click.option("--package", prompt="Package path", help="Package path (zip archive).")
+@click.option("--nocompat", is_flag=True, help="Do not check module compatibility (deps only)")
 def cimodinstall(package, nocompat):
     """
     Install module. Useful for CI
@@ -979,12 +1033,13 @@ def cimodinstall(package, nocompat):
         c.mod_install_sources(package, package_infos, nocompat)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Module source installation failed:')
+            logging.exception("Module source installation failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @ci.command(hidden=True)
-@click.option('--module', prompt='Module name', help='Module name.')
+@click.option("--module", prompt="Module name", help="Module name.")
 def cimodcheck(module):
     """
     Shortcut for some module checkings. Useful for CI
@@ -994,16 +1049,17 @@ def cimodcheck(module):
         c.mod_check(module)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Module checking failed:')
+            logging.exception("Module checking failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @ci.command(hidden=True)
-@click.option('--module', prompt='Module name', help='Module name.')
-@click.option('--version', prompt='Module version', help='Module version.')
-@click.option('--ghtoken', prompt='Github access token', help='Github access token', default=None)
-@click.option('--ghowner', prompt='Github repo owner', help='Github repo owner', default=None)
-@click.option('--docfile', help='Already generated module doc', default=None, type=click.Path(exists=True))
+@click.option("--module", prompt="Module name", help="Module name.")
+@click.option("--version", prompt="Module version", help="Module version.")
+@click.option("--ghtoken", prompt="Github access token", help="Github access token", default=None)
+@click.option("--ghowner", prompt="Github repo owner", help="Github repo owner", default=None)
+@click.option("--docfile", help="Already generated module doc", default=None, type=click.Path(exists=True))
 def cimoddocpublish(module, version, ghtoken, ghowner, docfile):
     """
     Publish module documentation to keep track of changes and detect breaking changes. Useful for CI
@@ -1013,20 +1069,18 @@ def cimoddocpublish(module, version, ghtoken, ghowner, docfile):
         d.publish_module_docs(module, version, ghtoken, ghowner, docfile)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
-            logging.exception('Module doc publication failed:')
+            logging.exception("Module doc publication failed:")
         logging.error(str(e))
         sys.exit(1)
 
+
 @ci.command(hidden=True)
 @click.pass_context
-@click.option('--nosync', is_flag=True, default=False, help='Sync mods.')
+@click.option("--nosync", is_flag=True, default=False, help="Sync mods.")
 @click.option(
-    '--branch',
+    "--branch",
     default=None,
-    help=(
-        'Checkout this branch/ref for every mandatory module '
-        '(overrides mandatory-modules-branches.json in the Cleep repo)'
-    ),
+    help=("Checkout this branch/ref for every mandatory module " "(overrides mandatory-modules-branches.json in the Cleep repo)"),
 )
 def cigetmods(ctx, nosync, branch):
     """
@@ -1041,6 +1095,7 @@ def cigetmods(ctx, nosync, branch):
     if not nosync:
         # sync mandatory apps + run install scripts
         ctx.invoke(modssync, run_scripts=True)
+
 
 @ci.command(hidden=True)
 def cicorecheckversion():
@@ -1066,14 +1121,14 @@ def pico_sdk():
     pass
 
 
-@pico_sdk.command('install')
+@pico_sdk.command("install")
 @click.option(
-    '--version',
-    'version',
+    "--version",
+    "version",
     required=True,
-    help='Git tag or ref to install (caller-chosen; e.g. 2.1.1).',
+    help="Git tag or ref to install (caller-chosen; e.g. 2.1.1).",
 )
-@click.option('--json', 'as_json', is_flag=True, help='Print JSON metadata.')
+@click.option("--json", "as_json", is_flag=True, help="Print JSON metadata.")
 def pico_sdk_install(version, as_json):
     """Install toolchain packages and clone the Pico SDK at --version."""
     try:
@@ -1083,26 +1138,26 @@ def pico_sdk_install(version, as_json):
         sys.exit(1)
     if as_json:
         # Compact one-line JSON (developer parses via Console line filter).
-        click.echo(json.dumps(meta, separators=(',', ':')))
+        click.echo(json.dumps(meta, separators=(",", ":")))
     else:
         logging.info(
-            'SDK installed=%s version=%s revision=%s requested=%s toolchain_ok=%s',
-            meta.get('installed'),
-            meta.get('version'),
-            meta.get('revision'),
-            meta.get('requested_version'),
-            meta.get('toolchain_ok'),
+            "SDK installed=%s version=%s revision=%s requested=%s toolchain_ok=%s",
+            meta.get("installed"),
+            meta.get("version"),
+            meta.get("revision"),
+            meta.get("requested_version"),
+            meta.get("toolchain_ok"),
         )
 
 
-@pico_sdk.command('update')
+@pico_sdk.command("update")
 @click.option(
-    '--version',
-    'version',
+    "--version",
+    "version",
     required=True,
-    help='Git tag or ref to checkout (caller-chosen; e.g. 2.1.1).',
+    help="Git tag or ref to checkout (caller-chosen; e.g. 2.1.1).",
 )
-@click.option('--json', 'as_json', is_flag=True, help='Print JSON metadata.')
+@click.option("--json", "as_json", is_flag=True, help="Print JSON metadata.")
 def pico_sdk_update(version, as_json):
     """Checkout the Pico SDK at --version and refresh submodules."""
     try:
@@ -1111,18 +1166,18 @@ def pico_sdk_update(version, as_json):
         logging.error(str(error))
         sys.exit(1)
     if as_json:
-        click.echo(json.dumps(meta, separators=(',', ':')))
+        click.echo(json.dumps(meta, separators=(",", ":")))
     else:
         logging.info(
-            'SDK updated version=%s revision=%s requested=%s',
-            meta.get('version'),
-            meta.get('revision'),
-            meta.get('requested_version'),
+            "SDK updated version=%s revision=%s requested=%s",
+            meta.get("version"),
+            meta.get("revision"),
+            meta.get("requested_version"),
         )
 
 
-@pico_sdk.command('uninstall')
-@click.option('--json', 'as_json', is_flag=True, help='Print JSON metadata.')
+@pico_sdk.command("uninstall")
+@click.option("--json", "as_json", is_flag=True, help="Print JSON metadata.")
 def pico_sdk_uninstall(as_json):
     """Remove the Pico SDK (keeps apt toolchain packages)."""
     try:
@@ -1131,34 +1186,34 @@ def pico_sdk_uninstall(as_json):
         logging.error(str(error))
         sys.exit(1)
     if as_json:
-        click.echo(json.dumps(meta, separators=(',', ':')))
+        click.echo(json.dumps(meta, separators=(",", ":")))
     else:
-        logging.info('Pico SDK uninstalled')
+        logging.info("Pico SDK uninstalled")
 
 
-@pico_sdk.command('info')
-@click.option('--json', 'as_json', is_flag=True, help='Print JSON metadata.')
+@pico_sdk.command("info")
+@click.option("--json", "as_json", is_flag=True, help="Print JSON metadata.")
 def pico_sdk_info(as_json):
     """Show Pico SDK install status."""
     meta = Pico().sdk_info()
     if as_json:
-        click.echo(json.dumps(meta, separators=(',', ':')))
+        click.echo(json.dumps(meta, separators=(",", ":")))
     else:
         logging.info(
-            'installed=%s path=%s version=%s revision=%s updated_at=%s toolchain_ok=%s',
-            meta.get('installed'),
-            meta.get('path'),
-            meta.get('version'),
-            meta.get('revision'),
-            meta.get('updated_at'),
-            meta.get('toolchain_ok'),
+            "installed=%s path=%s version=%s revision=%s updated_at=%s toolchain_ok=%s",
+            meta.get("installed"),
+            meta.get("path"),
+            meta.get("version"),
+            meta.get("revision"),
+            meta.get("updated_at"),
+            meta.get("toolchain_ok"),
         )
 
 
-@pico.command('build')
-@click.option('--module', required=True, help='Module name.')
-@click.option('--firmware', default=None, help='Firmware slug (default: all uf2).')
-@click.option('--json', 'as_json', is_flag=True, help='Print JSON result.')
+@pico.command("build")
+@click.option("--module", required=True, help="Module name.")
+@click.option("--firmware", default=None, help="Firmware slug (default: all uf2).")
+@click.option("--json", "as_json", is_flag=True, help="Print JSON result.")
 def pico_build(module, firmware, as_json):
     """Compile UF2 firmwares for a module (writes firmwares/<slug>/.build/)."""
     try:
@@ -1167,14 +1222,14 @@ def pico_build(module, firmware, as_json):
         logging.error(str(error))
         sys.exit(1)
     if as_json:
-        click.echo(json.dumps(result, separators=(',', ':')))
+        click.echo(json.dumps(result, separators=(",", ":")))
     else:
-        logging.info('Built %s UF2 firmware(s)', result.get('count'))
+        logging.info("Built %s UF2 firmware(s)", result.get("count"))
 
 
-@pico.command('status')
-@click.option('--module', required=True, help='Module name.')
-@click.option('--json', 'as_json', is_flag=True, help='Print JSON result.')
+@pico.command("status")
+@click.option("--module", required=True, help="Module name.")
+@click.option("--json", "as_json", is_flag=True, help="Print JSON result.")
 def pico_status(module, as_json):
     """Show UF2 build freshness for a module's firmwares."""
     try:
@@ -1183,32 +1238,32 @@ def pico_status(module, as_json):
         logging.error(str(error))
         sys.exit(1)
     if as_json:
-        click.echo(json.dumps(result, separators=(',', ':')))
+        click.echo(json.dumps(result, separators=(",", ":")))
     else:
         logging.info(
-            'uf2_ready=%s count=%s',
-            result.get('uf2_ready'),
-            result.get('count'),
+            "uf2_ready=%s count=%s",
+            result.get("uf2_ready"),
+            result.get("count"),
         )
-        for item in result.get('items') or []:
+        for item in result.get("items") or []:
             logging.info(
-                '  %s [%s] %s — %s',
-                item.get('slug'),
-                item.get('kind'),
-                item.get('status'),
-                item.get('message'),
+                "  %s [%s] %s — %s",
+                item.get("slug"),
+                item.get("kind"),
+                item.get("status"),
+                item.get("message"),
             )
-        for msg in result.get('uf2_blocking') or []:
-            logging.warning('blocking: %s', msg)
+        for msg in result.get("uf2_blocking") or []:
+            logging.warning("blocking: %s", msg)
 
 
-pico.add_command(pico_sdk, name='sdk')
+pico.add_command(pico_sdk, name="sdk")
 
 
 def print_version(ctx, param, value):
     if not value or ctx.resilient_parsing:
         return
-    click.echo('cleep-cli version %s' % VERSION)
+    click.echo("cleep-cli version %s" % VERSION)
     ctx.exit()
 
 
@@ -1220,12 +1275,12 @@ class CleepCliCollection(click.CommandCollection):
 
     def list_commands(self, ctx):
         names = list(click.CommandCollection.list_commands(self, ctx))
-        if 'pico' not in names:
-            names.append('pico')
+        if "pico" not in names:
+            names.append("pico")
         return names
 
     def get_command(self, ctx, cmd_name):
-        if cmd_name == 'pico':
+        if cmd_name == "pico":
             return pico
         return click.CommandCollection.get_command(self, ctx, cmd_name)
 
@@ -1235,27 +1290,26 @@ class CleepCliCollection(click.CommandCollection):
     cls=CleepCliCollection,
     sources=[core, mod, watchdog, test, package, docs, check, ci],
 )
-@click.option('--version', is_flag=True, callback=print_version, expose_value=False, is_eager=True)
+@click.option("--version", is_flag=True, callback=print_version, expose_value=False, is_eager=True)
 def cli():
     pass
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
+
     def is_raspberry_pi_os():
-        if platform.system() != 'Linux':
+        if platform.system() != "Linux":
             return False
         try:
-            with open('/etc/os-release', 'r', encoding='utf-8') as handle:
+            with open("/etc/os-release", "r", encoding="utf-8") as handle:
                 content = handle.read().lower()
         except OSError:
             return False
-        return any(
-            token in content for token in ('raspbian', 'raspios', 'raspberry')
-        )
+        return any(token in content for token in ("raspbian", "raspios", "raspberry"))
 
     # execute only on Raspberry Pi OS
     if is_raspberry_pi_os():
         cli()
     else:
-        click.echo('Cleep-cli runs only on Raspberry Pi OS')
+        click.echo("Cleep-cli runs only on Raspberry Pi OS")
         sys.exit(1)

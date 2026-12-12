@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from cleepcli.pico import Pico, PicoError
 import cleepcli.config as config
+from cleepcli.pico import Pico, PicoError
 
 
 class PicoSdkTests(unittest.TestCase):
@@ -113,9 +113,7 @@ class PicoSdkTests(unittest.TestCase):
         modules = os.path.join(self.root, "modules")
         os.makedirs(os.path.join(modules, "demo", "firmwares"))
         with patch.object(config, "MODULES_SRC", modules):
-            with patch.object(
-                self.pico, "sdk_info", return_value={"installed": False, "toolchain_ok": True}
-            ):
+            with patch.object(self.pico, "sdk_info", return_value={"installed": False, "toolchain_ok": True}):
                 with self.assertRaises(PicoError) as ctx:
                     self.pico.build_firmware("demo")
         self.assertIn("not installed", str(ctx.exception))
@@ -129,12 +127,8 @@ class PicoSdkTests(unittest.TestCase):
             "toolchain": "gcc|8|cmake",
         }
         self.assertTrue(self.pico._cmake_env_matches(dict(wanted), wanted))
-        self.assertFalse(
-            self.pico._cmake_env_matches({**wanted, "pico_board": "pico"}, wanted)
-        )
-        self.assertFalse(
-            self.pico._cmake_env_matches({**wanted, "sdk_revision": "zzz"}, wanted)
-        )
+        self.assertFalse(self.pico._cmake_env_matches({**wanted, "pico_board": "pico"}, wanted))
+        self.assertFalse(self.pico._cmake_env_matches({**wanted, "sdk_revision": "zzz"}, wanted))
         self.assertFalse(self.pico._cmake_env_matches(None, wanted))
 
     def test_cmake_env_roundtrip(self):

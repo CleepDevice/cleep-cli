@@ -56,10 +56,7 @@ class Pico:
 
     def _emit_step(self, index: int, total: int, step_id: str, label: str) -> None:
         """Emit a progress marker + human-readable step header."""
-        self._emit(
-            "%s%s/%s:%s:%s"
-            % (self.STEP_MARKER_PREFIX, index, total, step_id, label)
-        )
+        self._emit("%s%s/%s:%s:%s" % (self.STEP_MARKER_PREFIX, index, total, step_id, label))
         self._emit("=== [%s/%s] %s ===" % (index, total, label))
 
     def _run_streamed(
@@ -181,9 +178,7 @@ class Pico:
             json.dump(env, handle, indent=4, ensure_ascii=False, sort_keys=True)
             handle.write("\n")
 
-    def _cmake_env_matches(
-        self, saved: dict[str, Any] | None, wanted: dict[str, Any]
-    ) -> bool:
+    def _cmake_env_matches(self, saved: dict[str, Any] | None, wanted: dict[str, Any]) -> bool:
         if not saved:
             return False
         for key in ("pico_board", "sdk_path", "sdk_revision", "toolchain"):
@@ -286,9 +281,7 @@ class Pico:
             "path": sdk_dir,
             "revision": self._git_revision(sdk_dir) if installed else "",
             "version": self._git_describe(sdk_dir) if installed else "",
-            "updated_at": datetime.now(timezone.utc)
-            .replace(microsecond=0)
-            .isoformat(),
+            "updated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
             "toolchain_ok": self._toolchain_ok(),
         }
         meta.update(extra)
@@ -319,10 +312,7 @@ class Pico:
                 data = {}
             data.setdefault("path", config.PICO_SDK_DIR)
             data["toolchain_ok"] = self._toolchain_ok()
-            data["installed"] = bool(
-                data.get("installed")
-                or os.path.isdir(os.path.join(config.PICO_SDK_DIR, ".git"))
-            )
+            data["installed"] = bool(data.get("installed") or os.path.isdir(os.path.join(config.PICO_SDK_DIR, ".git")))
         data.update(self._disk_status())
         return data
 
@@ -339,10 +329,7 @@ class Pico:
         if emit_steps:
             self._emit_step(step_index, step_total, "toolchain", label)
         if self._toolchain_ok():
-            self._emit(
-                "Toolchain already present "
-                "(cmake, arm-none-eabi-gcc, newlib) — skipping apt."
-            )
+            self._emit("Toolchain already present " "(cmake, arm-none-eabi-gcc, newlib) — skipping apt.")
             return
         if shutil.which("arm-none-eabi-gcc") and not self._arm_lib_ok("libc.a"):
             self._emit(
@@ -353,15 +340,11 @@ class Pico:
         self._emit("Installing Pico toolchain packages via apt: %s" % packages)
         self._emit("(This step alone can take several minutes on a Raspberry Pi.)")
         # No -qq: stream apt download/install lines to the developer console.
-        cmd = (
-            "export DEBIAN_FRONTEND=noninteractive; "
-            "apt-get update && apt-get install -y %s" % packages
-        )
+        cmd = "export DEBIAN_FRONTEND=noninteractive; " "apt-get update && apt-get install -y %s" % packages
         self._run_streamed(cmd, "Failed to install toolchain packages", shell=True)
         if not self._toolchain_ok():
             raise PicoError(
-                "Toolchain still incomplete after apt install "
-                "(need cmake, arm-none-eabi-gcc, and newlib libc/libg)"
+                "Toolchain still incomplete after apt install " "(need cmake, arm-none-eabi-gcc, and newlib libc/libg)"
             )
         self._emit("Toolchain install complete.")
 
@@ -374,10 +357,7 @@ class Pico:
         """Caller-chosen git tag/branch/ref (CLI does not pick a default)."""
         ref = (version or "").strip()
         if not ref:
-            raise PicoError(
-                "Pico SDK version/ref is required "
-                '(e.g. cleep-cli pico sdk install --version 2.1.1)'
-            )
+            raise PicoError("Pico SDK version/ref is required " "(e.g. cleep-cli pico sdk install --version 2.1.1)")
         return ref
 
     def _fetch_ref(self, sdk_dir: str, version: str) -> None:
@@ -441,10 +421,7 @@ class Pico:
 
         sdk_dir = config.PICO_SDK_DIR
         if os.path.isdir(os.path.join(sdk_dir, ".git")):
-            self._emit(
-                "Pico SDK already installed at %s — switching to update (%s)."
-                % (sdk_dir, version)
-            )
+            self._emit("Pico SDK already installed at %s — switching to update (%s)." % (sdk_dir, version))
             return self.sdk_update(version)
 
         os.makedirs(os.path.dirname(sdk_dir), exist_ok=True)
@@ -454,10 +431,7 @@ class Pico:
         self._emit_step(2, total, "clone", self.INSTALL_STEPS[1][1])
         # No --progress: percent spam floods the developer RPC bus.
         # --branch accepts tags and branch names.
-        self._emit(
-            "Cloning %s @ %s into %s (quiet — can take several minutes)…"
-            % (config.PICO_SDK_REPO, version, sdk_dir)
-        )
+        self._emit("Cloning %s @ %s into %s (quiet — can take several minutes)…" % (config.PICO_SDK_REPO, version, sdk_dir))
         self._run_streamed(
             [
                 "git",
@@ -489,14 +463,8 @@ class Pico:
 
         self._emit_step(4, total, "finalize", self.INSTALL_STEPS[3][1])
         meta = self._write_meta(requested_version=version)
-        self._emit(
-            "Pico SDK installed (%s / %s) [requested %s]"
-            % (meta.get("version"), meta.get("revision"), version)
-        )
-        self._emit(
-            "%s%s/%s:done:Install complete"
-            % (self.STEP_MARKER_PREFIX, total, total)
-        )
+        self._emit("Pico SDK installed (%s / %s) [requested %s]" % (meta.get("version"), meta.get("revision"), version))
+        self._emit("%s%s/%s:done:Install complete" % (self.STEP_MARKER_PREFIX, total, total))
         return meta
 
     def sdk_update(self, version: str) -> dict[str, Any]:
@@ -531,14 +499,8 @@ class Pico:
         )
 
         meta = self._write_meta(requested_version=version)
-        self._emit(
-            "Pico SDK updated (%s / %s) [requested %s]"
-            % (meta.get("version"), meta.get("revision"), version)
-        )
-        self._emit(
-            "%s%s/%s:done:Update complete"
-            % (self.STEP_MARKER_PREFIX, total, total)
-        )
+        self._emit("Pico SDK updated (%s / %s) [requested %s]" % (meta.get("version"), meta.get("revision"), version))
+        self._emit("%s%s/%s:done:Update complete" % (self.STEP_MARKER_PREFIX, total, total))
         return meta
 
     def sdk_uninstall(self) -> dict[str, Any]:
@@ -568,8 +530,6 @@ class Pico:
 
     def status(self, module_name: str) -> dict[str, Any]:
         """UF2 readiness for all firmwares of a module."""
-        from cleep.libs.internals.firmware_manifest import firmwares_uf2_readiness
-
         firmwares_dir = self._module_firmwares_dir(module_name)
         if not os.path.isdir(firmwares_dir):
             return {
@@ -580,6 +540,8 @@ class Pico:
                 "count": 0,
                 "sdk": self.sdk_info(),
             }
+        from cleep.libs.internals.firmware_manifest import firmwares_uf2_readiness
+
         ready = firmwares_uf2_readiness(firmwares_dir)
         ready["module"] = module_name
         ready["sdk"] = self.sdk_info()
@@ -600,6 +562,12 @@ class Pico:
         """
         Compile UF2 firmwares for a module (all uf2 kinds, or one slug).
         """
+        sdk = self.sdk_info()
+        if not sdk.get("installed"):
+            raise PicoError("Pico SDK is not installed — run: cleep-cli pico sdk install")
+        if not sdk.get("toolchain_ok"):
+            raise PicoError("Pico toolchain missing — run: cleep-cli pico sdk install")
+
         from cleep.libs.internals.firmware_manifest import (
             KIND_UF2,
             FirmwareManifestError,
@@ -609,14 +577,6 @@ class Pico:
             scan_firmware_sources,
             write_build_stamp,
         )
-
-        sdk = self.sdk_info()
-        if not sdk.get("installed"):
-            raise PicoError("Pico SDK is not installed — run: cleep-cli pico sdk install")
-        if not sdk.get("toolchain_ok"):
-            raise PicoError(
-                "Pico toolchain missing — run: cleep-cli pico sdk install"
-            )
 
         firmwares_dir = self._module_firmwares_dir(module_name)
         if not os.path.isdir(firmwares_dir):
@@ -630,9 +590,7 @@ class Pico:
         if slug:
             sources = [item for item in sources if item["slug"] == slug]
             if not sources:
-                raise PicoError(
-                    'Firmware slug "%s" not found under firmwares/' % slug
-                )
+                raise PicoError('Firmware slug "%s" not found under firmwares/' % slug)
 
         uf2_sources = [item for item in sources if item["data"]["kind"] == KIND_UF2]
         if not uf2_sources:
@@ -640,9 +598,7 @@ class Pico:
 
         env = os.environ.copy()
         env["PICO_SDK_PATH"] = config.PICO_SDK_DIR
-        sdk_import = os.path.join(
-            config.PICO_SDK_DIR, "external", "pico_sdk_import.cmake"
-        )
+        sdk_import = os.path.join(config.PICO_SDK_DIR, "external", "pico_sdk_import.cmake")
         if not os.path.isfile(sdk_import):
             raise PicoError("Missing pico_sdk_import.cmake at %s" % sdk_import)
 
@@ -653,8 +609,7 @@ class Pico:
             board = pico_board_for_targets(data["targets"])
             if len(data["targets"]) > 1:
                 self.logger.warning(
-                    'Firmware "%s" has multiple targets %s — using PICO_BOARD=%s '
-                    "(prefer one folder per board)",
+                    'Firmware "%s" has multiple targets %s — using PICO_BOARD=%s ' "(prefer one folder per board)",
                     source["slug"],
                     data["targets"],
                     board,
@@ -700,8 +655,7 @@ class Pico:
             uf2_path = self._find_built_uf2(cmake_dir)
             if not uf2_path:
                 raise PicoError(
-                    'No .uf2 produced for "%s" — ensure CMakeLists.txt calls '
-                    "pico_add_extra_outputs(...)" % source["slug"]
+                    'No .uf2 produced for "%s" — ensure CMakeLists.txt calls ' "pico_add_extra_outputs(...)" % source["slug"]
                 )
 
             dest = payload_uf2_path(source_dir)
@@ -712,7 +666,7 @@ class Pico:
                 version=data["version"],
                 sdk_revision=sdk.get("revision") or "",
             )
-            self.logger.info('UF2 ready: %s', dest)
+            self.logger.info("UF2 ready: %s", dest)
             built.append(
                 {
                     "slug": source["slug"],

@@ -15,9 +15,7 @@ def get_version():
 def get_requirements():
     path = Path("requirements.txt")
     if not path.is_file():
-        raise FileNotFoundError(
-            "requirements.txt is required to build cleepcli (is it listed in MANIFEST.in?)"
-        )
+        raise FileNotFoundError("requirements.txt is required to build cleepcli (is it listed in MANIFEST.in?)")
     reqs = []
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()

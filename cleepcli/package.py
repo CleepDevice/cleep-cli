@@ -1,24 +1,25 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-import logging
-import time
-import json
 import copy
 import hashlib
+import json
+import logging
+import os
 import shutil
 import subprocess
+import sys
 import tempfile
-from zipfile import ZipFile, ZIP_DEFLATED
+import time
 from tempfile import NamedTemporaryFile
+from zipfile import ZIP_DEFLATED, ZipFile
+
 from github import Github
 
 from . import config
 from .check import Check
 from .cleepapi import http_request
-from .console import EndlessConsole, Console
+from .console import Console, EndlessConsole
 from .docs import Docs
 from .test import Test
 
@@ -70,9 +71,7 @@ class Package:
         Returns:
             str: message including per-command errors when available
         """
-        message = (data_documentation or {}).get("message") or (
-            "Documentation is invalid. Please fix it before publishing"
-        )
+        message = (data_documentation or {}).get("message") or ("Documentation is invalid. Please fix it before publishing")
         data = (data_documentation or {}).get("data") or {}
         details = []
         if isinstance(data, dict):
@@ -89,10 +88,7 @@ class Package:
         return "%s — %s%s" % (message, "; ".join(shown), suffix)
 
     def __console_callback(self, stdout, stderr):
-        self.logger.info(
-            (stdout if stdout is not None else "")
-            + (stderr if stderr is not None else "")
-        )
+        self.logger.info((stdout if stdout is not None else "") + (stderr if stderr is not None else ""))
 
     def __console_end_callback(self, return_code, killed):
         self.__endless_command_return_code = return_code
@@ -120,9 +116,7 @@ fi
 
         self.logger.debug("Return code: %s" % result["returncode"])
         if result["returncode"] != 0 or result.get("killed"):
-            self.logger.error(
-                "Cleep version mismatch between debian/changelog and cleep/__init__.py"
-            )
+            self.logger.error("Cleep version mismatch between debian/changelog and cleep/__init__.py")
             return False
         return True
 
@@ -182,12 +176,7 @@ fi
             "",
         )
         self.logger.info(depends_line)
-        if (
-            "#" in depends_line
-            or "__CLEEP_PACKAGES__" in depends_line
-            or ",," in depends_line
-            or depends_line.endswith(",")
-        ):
+        if "#" in depends_line or "__CLEEP_PACKAGES__" in depends_line or ",," in depends_line or depends_line.endswith(","):
             raise Exception("debian/control Depends looks invalid: %s" % depends_line)
 
     def __verify_deb_preinst_baked(self, deb_path):
@@ -209,8 +198,7 @@ fi
                 preinst = fdesc.read()
             if "__CLEEP_REQUIREMENTS__" in preinst:
                 raise Exception(
-                    "Built deb preinst still contains __CLEEP_REQUIREMENTS__ "
-                    "(requirements bake did not reach the package)"
+                    "Built deb preinst still contains __CLEEP_REQUIREMENTS__ " "(requirements bake did not reach the package)"
                 )
             self.logger.info(
                 "Verified baked requirements in %s preinst",
@@ -265,9 +253,7 @@ grep -q '__CLEEP_PACKAGES__' debian/control
         """ % (repo_dir,)
 
         self.__endless_command_running = True
-        c = EndlessConsole(
-            prepare_cmd, self.__console_callback, self.__console_end_callback
-        )
+        c = EndlessConsole(prepare_cmd, self.__console_callback, self.__console_end_callback)
         c.start()
         while self.__endless_command_running:
             time.sleep(0.25)
@@ -308,9 +294,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         )
 
         self.__endless_command_running = True
-        c = EndlessConsole(
-            build_cmd, self.__console_callback, self.__console_end_callback
-        )
+        c = EndlessConsole(build_cmd, self.__console_callback, self.__console_end_callback)
         c.start()
         while self.__endless_command_running:
             time.sleep(0.25)
@@ -349,8 +333,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
             }
             resp = http_request(
                 "DELETE",
-                "https://api.github.com/repos/%s/%s/git/refs/tags/%s"
-                % (config.GITHUB_ORG, config.GITHUB_REPO, tag_name),
+                "https://api.github.com/repos/%s/%s/git/refs/tags/%s" % (config.GITHUB_ORG, config.GITHUB_REPO, tag_name),
                 headers=headers,
                 timeout=30.0,
                 retries=3,
@@ -388,15 +371,9 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         repo = github.get_repo("%s/%s" % (config.GITHUB_ORG, config.GITHUB_REPO))
 
         # check build existence
-        archive = os.path.abspath(
-            os.path.join(config.REPO_DIR, "..", "cleep_%s_armhf.deb" % version)
-        )
-        sha256 = os.path.abspath(
-            os.path.join(config.REPO_DIR, "..", "cleep_%s_armhf.sha256" % version)
-        )
-        changes = os.path.abspath(
-            os.path.join(config.REPO_DIR, "..", "cleep_%s_armhf.changes" % version)
-        )
+        archive = os.path.abspath(os.path.join(config.REPO_DIR, "..", "cleep_%s_armhf.deb" % version))
+        sha256 = os.path.abspath(os.path.join(config.REPO_DIR, "..", "cleep_%s_armhf.sha256" % version))
+        changes = os.path.abspath(os.path.join(config.REPO_DIR, "..", "cleep_%s_armhf.changes" % version))
         missing = False
         if not os.path.exists(archive):
             self.logger.error('Archive file "%s" does not exist' % archive)
@@ -454,9 +431,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
             if release_found.prerelease or release_found.draft:
                 # Legacy RC path: delete release + tag, then recreate.
                 # Prefer --force to replace assets without touching the tag.
-                self.logger.info(
-                    'Deleting existing %s "%s"...', label, release_found.tag_name
-                )
+                self.logger.info('Deleting existing %s "%s"...', label, release_found.tag_name)
                 try:
                     release_found.delete_release()
                 except Exception:
@@ -468,8 +443,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
                 release_found = None
             else:
                 self.logger.error(
-                    'Release "%s" already exists — use --force to replace '
-                    "assets or --skip-existing to no-op",
+                    'Release "%s" already exists — use --force to replace ' "assets or --skip-existing to no-op",
                     version,
                 )
                 return False
@@ -490,9 +464,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
 
         return self.__upload_release_assets(release_found, archive, sha256)
 
-    def __replace_release_assets(
-        self, release, version, changelog, prerelease, archive, sha256
-    ):
+    def __replace_release_assets(self, release, version, changelog, prerelease, archive, sha256):
         """Update existing release metadata and replace .deb / .sha256 assets."""
         self.logger.info(
             'Replacing assets on existing release "%s" (tag=%s)...',
@@ -599,63 +571,36 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         docs = Docs()
         data_backend = check.check_backend(module_name)
         if len(data_backend["errors"]) > 0:
-            raise Exception(
-                "Error in backend. Fix it before packaging application: %s"
-                % data_backend["errors"]
-            )
+            raise Exception("Error in backend. Fix it before packaging application: %s" % data_backend["errors"])
         data_frontend = check.check_frontend(module_name)
         if len(data_frontend["errors"]) > 0:
-            raise Exception(
-                "Error in frontend. Fix it before packaging application: %s"
-                % data_frontend["errors"]
-            )
+            raise Exception("Error in frontend. Fix it before packaging application: %s" % data_frontend["errors"])
         data_scripts = check.check_scripts(module_name)
         if len(data_scripts["errors"]) > 0:
-            raise Exception(
-                "Error in scripts. Fix it before packaging application: %s"
-                % data_scripts["errors"]
-            )
+            raise Exception("Error in scripts. Fix it before packaging application: %s" % data_scripts["errors"])
         data_bin = check.check_bin(module_name)
         if len(data_bin["errors"]) > 0:
-            raise Exception(
-                "Error in bin/. Fix it before packaging application: %s"
-                % data_bin["errors"]
-            )
+            raise Exception("Error in bin/. Fix it before packaging application: %s" % data_bin["errors"])
         data_asset = check.check_asset(module_name)
         if len(data_asset["errors"]) > 0:
-            raise Exception(
-                "Error in asset/. Fix it before packaging application: %s"
-                % data_asset["errors"]
-            )
+            raise Exception("Error in asset/. Fix it before packaging application: %s" % data_asset["errors"])
         data_firmwares = check.check_firmwares(module_name)
         if len(data_firmwares["errors"]) > 0:
-            raise Exception(
-                "Error in firmwares/. Fix it before packaging application: %s"
-                % data_firmwares["errors"]
-            )
+            raise Exception("Error in firmwares/. Fix it before packaging application: %s" % data_firmwares["errors"])
         data_tests = check.check_tests(module_name)
         if len(data_tests["errors"]) > 0:
-            raise Exception(
-                "Error in tests. Fix it before packaging application: %s"
-                % data_tests["errors"]
-            )
+            raise Exception("Error in tests. Fix it before packaging application: %s" % data_tests["errors"])
         data_changelog = check.check_changelog(module_name)
         logging.debug("Changelog: %s" % data_changelog)
         if data_changelog["version"] != data_backend["metadata"]["version"]:
             raise Exception(
-                'Changelog does not seems to have been updated (no version "%s" found)'
-                % data_backend["metadata"]["version"]
+                'Changelog does not seems to have been updated (no version "%s" found)' % data_backend["metadata"]["version"]
             )
         if data_changelog["unreleased"]:
-            raise Exception(
-                "Changelog has UNRELEASED flag enabled, please remove it before publishing"
-            )
+            raise Exception("Changelog has UNRELEASED flag enabled, please remove it before publishing")
         data_code_quality = check.check_code_quality(module_name)
         if len(data_code_quality["errors"]) > 0:
-            raise Exception(
-                "Error in code quality. Fix it before packaging application: %s"
-                % data_code_quality["errors"]
-            )
+            raise Exception("Error in code quality. Fix it before packaging application: %s" % data_code_quality["errors"])
         if data_code_quality["score"] < 7.0:
             raise Exception(
                 'Code quality for app "%s" is too low to be packaged (%s). Please improve it to be greater than 7.0'
@@ -666,17 +611,13 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
             raise Exception(self.__documentation_failure_message(data_documentation))
         data_breaking_changes = docs.check_module_breaking_changes(module_name)
         if len(data_breaking_changes["errors"]) > 0:
-            raise Exception(
-                "There are breaking changes in your new version. Please fix it before publishing"
-            )
+            raise Exception("There are breaking changes in your new version. Please fix it before publishing")
         data_test = {"score": 0.0}
         if ci:
             # execute tests
             test = Test()
             if not test.module_tests(module_name):
-                raise Exception(
-                    'Test execution failed for "%s". Please fix it.' % module_name
-                )
+                raise Exception('Test execution failed for "%s". Please fix it.' % module_name)
             data_test = test.module_tests_coverage(module_name, as_json=True)
 
         # build module description file (module.json)
@@ -687,9 +628,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         metadata["quality"] = data_code_quality["score"]
         metadata["confidence"] = data_test["score"]
         metadata["changelog"] = data_changelog["changelog"]
-        fdesc.write(
-            str(json.dumps(metadata, indent=4, ensure_ascii=False, sort_keys=True))
-        )
+        fdesc.write(str(json.dumps(metadata, indent=4, ensure_ascii=False, sort_keys=True)))
         fdesc.close()
 
         # build zip archive
@@ -707,9 +646,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
 
         # add backend files
         path_in = data_backend["files"]["module"]["fullpath"]
-        path_out = os.path.join(
-            self.BACKEND_DIR, "modules", data_backend["files"]["module"]["path"]
-        )
+        path_out = os.path.join(self.BACKEND_DIR, "modules", data_backend["files"]["module"]["path"])
         archive.write(path_in, path_out)
         for a_file in data_backend["files"]["events"]:
             path_in = a_file["fullpath"]
@@ -765,10 +702,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         if os.path.exists(module_json):
             os.remove(module_json)
 
-        self.logger.debug(
-            'Package for app "%s" has been built into "%s"'
-            % (module_name, archive_path)
-        )
+        self.logger.debug('Package for app "%s" has been built into "%s"' % (module_name, archive_path))
 
         return {
             "package": archive_path,

@@ -97,9 +97,7 @@ def _assert_no_json_object_on_stderr(stderr_lines):
             json.loads(line)
         except json.JSONDecodeError:
             continue
-        pytest.fail(
-            "JSON object found on stderr (must be stdout only): %r" % line[:200]
-        )
+        pytest.fail("JSON object found on stderr (must be stdout only): %r" % line[:200])
 
 
 def _module_name_patch(cli_mod):
@@ -159,11 +157,7 @@ def _invoke(cli_mod, runner, argv, *patchers):
             lambda m: patch.object(
                 m,
                 "Check",
-                return_value=MagicMock(
-                    check_scripts=MagicMock(
-                        return_value={"errors": [], "warnings": [], "files": {}}
-                    )
-                ),
+                return_value=MagicMock(check_scripts=MagicMock(return_value={"errors": [], "warnings": [], "files": {}})),
             ),
         ),
         (
@@ -171,11 +165,7 @@ def _invoke(cli_mod, runner, argv, *patchers):
             lambda m: patch.object(
                 m,
                 "Check",
-                return_value=MagicMock(
-                    check_tests=MagicMock(
-                        return_value={"errors": [], "warnings": [], "files": {}}
-                    )
-                ),
+                return_value=MagicMock(check_tests=MagicMock(return_value={"errors": [], "warnings": [], "files": {}})),
             ),
         ),
         (
@@ -183,9 +173,7 @@ def _invoke(cli_mod, runner, argv, *patchers):
             lambda m: patch.object(
                 m,
                 "Check",
-                return_value=MagicMock(
-                    check_changelog=MagicMock(return_value={"changelog": "# x"})
-                ),
+                return_value=MagicMock(check_changelog=MagicMock(return_value={"changelog": "# x"})),
             ),
         ),
         (
@@ -194,9 +182,7 @@ def _invoke(cli_mod, runner, argv, *patchers):
                 m,
                 "Check",
                 return_value=MagicMock(
-                    check_module_documentation=MagicMock(
-                        return_value={"error": False, "message": "", "data": {}}
-                    )
+                    check_module_documentation=MagicMock(return_value={"error": False, "message": "", "data": {}})
                 ),
             ),
         ),
@@ -221,11 +207,7 @@ def _invoke(cli_mod, runner, argv, *patchers):
             lambda m: patch.object(
                 m,
                 "Check",
-                return_value=MagicMock(
-                    check_code_quality=MagicMock(
-                        return_value={"errors": [], "warnings": [], "score": 9.1}
-                    )
-                ),
+                return_value=MagicMock(check_code_quality=MagicMock(return_value={"errors": [], "warnings": [], "score": 9.1})),
             ),
         ),
         (
@@ -233,11 +215,7 @@ def _invoke(cli_mod, runner, argv, *patchers):
             lambda m: patch.object(
                 m,
                 "Test",
-                return_value=MagicMock(
-                    module_tests_coverage=MagicMock(
-                        return_value={"score": 8.5, "files": []}
-                    )
-                ),
+                return_value=MagicMock(module_tests_coverage=MagicMock(return_value={"score": 8.5, "files": []})),
             ),
         ),
         (
@@ -245,21 +223,13 @@ def _invoke(cli_mod, runner, argv, *patchers):
             lambda m: patch.object(
                 m,
                 "Test",
-                return_value=MagicMock(
-                    core_tests_coverage=MagicMock(
-                        return_value={"score": 7.0, "files": []}
-                    )
-                ),
+                return_value=MagicMock(core_tests_coverage=MagicMock(return_value={"score": 7.0, "files": []})),
             ),
         ),
     ],
 )
-def test_json_commands_stdout_parseable_like_developer(
-    cli_mod, runner, argv, patch_factory
-):
-    result = _invoke(
-        cli_mod, runner, argv, patch_factory(cli_mod), _module_name_patch(cli_mod)
-    )
+def test_json_commands_stdout_parseable_like_developer(cli_mod, runner, argv, patch_factory):
+    result = _invoke(cli_mod, runner, argv, patch_factory(cli_mod), _module_name_patch(cli_mod))
     assert result.exit_code == 0, result.output
 
     stdout_lines = _stdout_lines(result)
@@ -290,9 +260,7 @@ def test_modbuild_stdout_parseable_like_developer(cli_mod, runner):
         patch.object(
             cli_mod,
             "Package",
-            return_value=MagicMock(
-                build_module=MagicMock(return_value=build_payload)
-            ),
+            return_value=MagicMock(build_module=MagicMock(return_value=build_payload)),
         ),
     )
     assert result.exit_code == 0, result.output

@@ -1,13 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-from .console import Console
 import logging
-from . import config
+import os
+import sys
 
-class Git():
+from . import config
+from .console import Console
+
+
+class Git:
     """
     Git commands
     """
@@ -19,20 +21,20 @@ class Git():
         """
         Pull core content
         """
-        self.logger.info('Pulling core repository...')
+        self.logger.info("Pulling core repository...")
         c = Console()
         cmd = 'cd "%s"; git pull -q' % config.REPO_DIR
-        self.logger.debug('cmd: %s' % cmd)
+        self.logger.debug("cmd: %s" % cmd)
         resp = c.command(cmd, 60)
-        self.logger.debug('Pull resp: %s' % resp)
-        if resp['killed'] or resp['returncode'] != 0:
-            self.logger.error('Error occured while pulling repository: %s' % ('killed' if resp['killed'] else resp['stderr']))
+        self.logger.debug("Pull resp: %s" % resp)
+        if resp["killed"] or resp["returncode"] != 0:
+            self.logger.error("Error occured while pulling repository: %s" % ("killed" if resp["killed"] else resp["stderr"]))
             return False
 
-        if not os.path.exists(os.path.join(config.REPO_DIR, 'modules')):
-            os.mkdir(os.path.join(config.REPO_DIR, 'modules'))
+        if not os.path.exists(os.path.join(config.REPO_DIR, "modules")):
+            os.mkdir(os.path.join(config.REPO_DIR, "modules"))
 
-        self.logger.info('Done')
+        self.logger.info("Done")
         return True
 
     def clone_core(self):
@@ -40,21 +42,21 @@ class Git():
         Clone core content from official repository
         """
         # clone repo
-        self.logger.info('Cloning core repository...')
+        self.logger.info("Cloning core repository...")
         c = Console()
         url = config.REPO_URL
         cmd = 'git clone -q "%s" "%s"' % (url, config.REPO_DIR)
-        self.logger.debug('cmd: %s' % cmd)
+        self.logger.debug("cmd: %s" % cmd)
         resp = c.command(cmd, 60)
-        self.logger.debug('Clone resp: %s' % resp)
-        if resp['killed'] or resp['returncode'] != 0:
-            self.logger.error('Error occured while cloning repository: %s' % ('killed' if resp['killed'] else resp['stderr']))
+        self.logger.debug("Clone resp: %s" % resp)
+        if resp["killed"] or resp["returncode"] != 0:
+            self.logger.error("Error occured while cloning repository: %s" % ("killed" if resp["killed"] else resp["stderr"]))
             return False
-        
-        if not os.path.exists(os.path.join(config.REPO_DIR, 'modules')):
-            os.mkdir(os.path.join(config.REPO_DIR, 'modules'))
 
-        self.logger.info('Done')
+        if not os.path.exists(os.path.join(config.REPO_DIR, "modules")):
+            os.mkdir(os.path.join(config.REPO_DIR, "modules"))
+
+        self.logger.info("Done")
         return True
 
     def pull_mod(self, module, branch):
@@ -71,22 +73,29 @@ class Git():
 
         if branch:
             cmd = f'cd "{module_path}"; git checkout "{branch}"'
-            self.logger.debug('cmd: %s' % cmd)
+            self.logger.debug("cmd: %s" % cmd)
             resp = c.command(cmd, 60)
-            self.logger.debug('Checkout resp: %s' % resp)
-            if resp['returncode'] != 0:
-                self.logger.error('Error occured while checking out "%s" mod "%s": %s', module, branch, 'killed' if resp['killed'] else resp['stderr'])
+            self.logger.debug("Checkout resp: %s" % resp)
+            if resp["returncode"] != 0:
+                self.logger.error(
+                    'Error occured while checking out "%s" mod "%s": %s',
+                    module,
+                    branch,
+                    "killed" if resp["killed"] else resp["stderr"],
+                )
                 return False
 
         cmd = f'cd "{module_path}"; git pull -q'
-        self.logger.debug('cmd: %s' % cmd)
+        self.logger.debug("cmd: %s" % cmd)
         resp = c.command(cmd, 60)
-        self.logger.debug('Pull resp: %s' % resp)
-        if resp['returncode'] != 0:
-            self.logger.error('Error occured while pulling "%s" mod repository: %s', module, 'killed' if resp['killed'] else resp['stderr'])
+        self.logger.debug("Pull resp: %s" % resp)
+        if resp["returncode"] != 0:
+            self.logger.error(
+                'Error occured while pulling "%s" mod repository: %s', module, "killed" if resp["killed"] else resp["stderr"]
+            )
             return False
 
-        self.logger.info('Done')
+        self.logger.info("Done")
         return True
 
     def clone_mod(self, module, branch=None):
@@ -102,23 +111,28 @@ class Git():
         url = config.MODULES_REPO_URL[module]
         module_path = os.path.join(config.MODULES_SRC, module)
         cmd = f'git clone -q "{url}" "{module_path}"'
-        self.logger.debug('cmd: %s' % cmd)
+        self.logger.debug("cmd: %s" % cmd)
         resp = c.command(cmd, timeout=60)
-        self.logger.debug('Clone resp: %s' % resp)
-        if resp['returncode'] != 0:
-            self.logger.error('Error occured while cloning "%s" mod repository: %s' % (module, 'killed' if resp['killed'] else resp['stderr']))
+        self.logger.debug("Clone resp: %s" % resp)
+        if resp["returncode"] != 0:
+            self.logger.error(
+                'Error occured while cloning "%s" mod repository: %s' % (module, "killed" if resp["killed"] else resp["stderr"])
+            )
             return False
 
         if branch:
             cmd = f'cd "{module_path}" && git checkout "{branch}"'
-            self.logger.debug('cmd: %s' % cmd)
+            self.logger.debug("cmd: %s" % cmd)
             resp = c.command(cmd, timeout=60)
-            self.logger.debug('Checkout resp: %s' % resp)
-            if resp['returncode'] != 0:
-                self.logger.error('Error occured while checking out "%s" mod "%s": %s', module, branch, 'killed' if resp['killed'] else resp['stderr'])
+            self.logger.debug("Checkout resp: %s" % resp)
+            if resp["returncode"] != 0:
+                self.logger.error(
+                    'Error occured while checking out "%s" mod "%s": %s',
+                    module,
+                    branch,
+                    "killed" if resp["killed"] else resp["stderr"],
+                )
                 return False
 
-
-        self.logger.info('Done')
+        self.logger.info("Done")
         return True
-

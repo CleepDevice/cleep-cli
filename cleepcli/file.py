@@ -1,12 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-from .console import Console
 import logging
-from . import config
+import os
 
-class File():
+from . import config
+from .console import Console
+
+
+class File:
     """
     Handle file operations
     """
@@ -20,18 +22,18 @@ class File():
         """
         # check vars
         if not config.CORE_DST:
-            raise Exception('Cleep needs to be installed before using this command')
+            raise Exception("Cleep needs to be installed before using this command")
 
         c = Console()
         variables = {
-            'REPO_DIR': config.REPO_DIR,
-            'CORE_DST': config.CORE_DST,
-            'HTML_DST': config.HTML_DST,
-            'BIN_DST': config.BIN_DST,
-            'MEDIA_DST': config.MEDIA_DST,
-            'CONFIG_DIR': config.CONFIG_DIR,
+            "REPO_DIR": config.REPO_DIR,
+            "CORE_DST": config.CORE_DST,
+            "HTML_DST": config.HTML_DST,
+            "BIN_DST": config.BIN_DST,
+            "MEDIA_DST": config.MEDIA_DST,
+            "CONFIG_DIR": config.CONFIG_DIR,
         }
-        variables['MODULES_DST'] = config.MODULES_DST
+        variables["MODULES_DST"] = config.MODULES_DST
         cmd = """
 set -e
 mkdir -p "%(HTML_DST)s/"
@@ -49,13 +51,13 @@ rsync -av "%(REPO_DIR)s/html/" "%(HTML_DST)s/" --delete --exclude "js/modules/" 
 rsync -av "%(REPO_DIR)s/bin/cleep" "%(BIN_DST)s/cleep"
 rsync -av "%(REPO_DIR)s/medias/sounds" "%(MEDIA_DST)s/sounds/" --delete
     """ % variables
-        self.logger.debug('Coresync cmd: %s' % cmd)
+        self.logger.debug("Coresync cmd: %s" % cmd)
         resp = c.command(cmd, 120)
-        self.logger.debug('Coresync stdout:\n%s' % '\n'.join(resp['stdout']))
-        if resp['stderr']:
-            self.logger.debug('Coresync stderr:\n%s' % '\n'.join(resp['stderr']))
-        if resp['killed'] or resp['returncode'] != 0:
-            self.logger.error('Error occured while sync core content: %s' % ('killed' if resp['killed'] else resp['stderr']))
+        self.logger.debug("Coresync stdout:\n%s" % "\n".join(resp["stdout"]))
+        if resp["stderr"]:
+            self.logger.debug("Coresync stderr:\n%s" % "\n".join(resp["stderr"]))
+        if resp["killed"] or resp["returncode"] != 0:
+            self.logger.error("Error occured while sync core content: %s" % ("killed" if resp["killed"] else resp["stderr"]))
             return False
 
         return True
@@ -131,17 +133,17 @@ rsync -av "%(REPO_DIR)s/medias/sounds" "%(MEDIA_DST)s/sounds/" --delete
             self.logger.error('Module "%s" doesn\'t exist [%s]' % (module_name, os.path.join(config.MODULES_SRC, module_name)))
             return False
 
-        mod_backend_src = os.path.join(config.MODULES_SRC, module_name, 'backend/')
+        mod_backend_src = os.path.join(config.MODULES_SRC, module_name, "backend/")
         mod_backend_dst = os.path.join(config.MODULES_DST, module_name)
-        mod_frontend_src = os.path.join(config.MODULES_SRC, module_name, 'frontend/')
+        mod_frontend_src = os.path.join(config.MODULES_SRC, module_name, "frontend/")
         mod_frontend_dst = os.path.join(config.MODULES_HTML_DST, module_name)
-        mod_scripts_src = os.path.join(config.MODULES_SRC, module_name, 'scripts/')
+        mod_scripts_src = os.path.join(config.MODULES_SRC, module_name, "scripts/")
         mod_scripts_dst = os.path.join(config.MODULES_SCRIPTS_DST, module_name)
-        mod_asset_src = os.path.join(config.MODULES_SRC, module_name, 'asset/')
+        mod_asset_src = os.path.join(config.MODULES_SRC, module_name, "asset/")
         mod_asset_dst = os.path.join(config.MODULES_ASSET_DST, module_name)
-        mod_bin_src = os.path.join(config.MODULES_SRC, module_name, 'bin/')
+        mod_bin_src = os.path.join(config.MODULES_SRC, module_name, "bin/")
         mod_bin_dst = os.path.join(config.MODULES_BIN_DST, module_name)
-        mod_fw_src = os.path.join(config.MODULES_SRC, module_name, 'firmwares/')
+        mod_fw_src = os.path.join(config.MODULES_SRC, module_name, "firmwares/")
         mod_fw_dst = os.path.join(config.MODULES_FIRMWARE_DST, module_name)
 
         parts = []
@@ -151,56 +153,56 @@ if [ -d "%(BACKEND_SRC)s" ]; then
     /bin/mkdir -p "%(BACKEND_DST)s"
     rsync -av "%(BACKEND_SRC)s" "%(BACKEND_DST)s" --delete --exclude "*.pyc" --exclude "*__pycache__*"
 fi
-""" % {'BACKEND_SRC': mod_backend_src, 'BACKEND_DST': mod_backend_dst})
+""" % {"BACKEND_SRC": mod_backend_src, "BACKEND_DST": mod_backend_dst})
         if frontend:
             parts.append("""
 if [ -d "%(FRONTEND_SRC)s" ]; then
     /bin/mkdir -p "%(FRONTEND_DST)s"
     rsync -av "%(FRONTEND_SRC)s" "%(FRONTEND_DST)s" --delete --exclude "*node_modules*"
 fi
-""" % {'FRONTEND_SRC': mod_frontend_src, 'FRONTEND_DST': mod_frontend_dst})
+""" % {"FRONTEND_SRC": mod_frontend_src, "FRONTEND_DST": mod_frontend_dst})
         if scripts:
             parts.append("""
 if [ -d "%(SCRIPTS_SRC)s" ]; then
     /bin/mkdir -p "%(SCRIPTS_DST)s"
     rsync -av "%(SCRIPTS_SRC)s" "%(SCRIPTS_DST)s" --delete --exclude "*__pycache__*"
 fi
-""" % {'SCRIPTS_SRC': mod_scripts_src, 'SCRIPTS_DST': mod_scripts_dst})
+""" % {"SCRIPTS_SRC": mod_scripts_src, "SCRIPTS_DST": mod_scripts_dst})
         if asset:
             parts.append("""
 if [ -d "%(ASSET_SRC)s" ]; then
     /bin/mkdir -p "%(ASSET_DST)s"
     rsync -av "%(ASSET_SRC)s" "%(ASSET_DST)s/" --delete
 fi
-""" % {'ASSET_SRC': mod_asset_src, 'ASSET_DST': mod_asset_dst})
+""" % {"ASSET_SRC": mod_asset_src, "ASSET_DST": mod_asset_dst})
         if bin_:
             parts.append("""
 if [ -d "%(BIN_SRC)s" ]; then
     /bin/mkdir -p "%(BIN_DST)s"
     rsync -av "%(BIN_SRC)s" "%(BIN_DST)s/" --delete
 fi
-""" % {'BIN_SRC': mod_bin_src, 'BIN_DST': mod_bin_dst})
+""" % {"BIN_SRC": mod_bin_src, "BIN_DST": mod_bin_dst})
         if firmwares:
             parts.append("""
 if [ -d "%(FW_SRC)s" ]; then
     /bin/mkdir -p "%(FW_DST)s"
     rsync -av "%(FW_SRC)s" "%(FW_DST)s/" --delete --exclude ".build" --exclude ".dist"
 fi
-""" % {'FW_SRC': mod_fw_src, 'FW_DST': mod_fw_dst})
+""" % {"FW_SRC": mod_fw_src, "FW_DST": mod_fw_dst})
 
         if not parts:
             return True
 
         c = Console()
         cmd = "set -e\n" + "\n".join(parts)
-        self.logger.debug('Modsync cmd: %s' % cmd)
+        self.logger.debug("Modsync cmd: %s" % cmd)
         resp = c.command(cmd, 120)
 
-        self.logger.debug('Modsync stdout:\n%s' % '\n'.join(resp['stdout']))
-        if resp['stderr']:
-            self.logger.debug('Modsync stderr:\n%s' % '\n'.join(resp['stderr']))
-        if resp['killed'] or resp['returncode'] != 0:
-            self.logger.error('Error occured while sync module content: %s' % ('killed' if resp['killed'] else resp['stderr']))
+        self.logger.debug("Modsync stdout:\n%s" % "\n".join(resp["stdout"]))
+        if resp["stderr"]:
+            self.logger.debug("Modsync stderr:\n%s" % "\n".join(resp["stderr"]))
+        if resp["killed"] or resp["returncode"] != 0:
+            self.logger.error("Error occured while sync module content: %s" % ("killed" if resp["killed"] else resp["stderr"]))
             return False
 
         return True
@@ -214,10 +216,7 @@ fi
             phase (str): preinst or postinst
         """
         if not os.path.exists(os.path.join(config.MODULES_SRC, module_name)):
-            self.logger.error(
-                'Module "%s" doesn\'t exist [%s]'
-                % (module_name, os.path.join(config.MODULES_SRC, module_name))
-            )
+            self.logger.error('Module "%s" doesn\'t exist [%s]' % (module_name, os.path.join(config.MODULES_SRC, module_name)))
             return False
 
         scripts_dir = os.path.join(config.MODULES_SCRIPTS_DST, module_name)
@@ -227,10 +226,10 @@ fi
 
         try:
             from cleep.core import CleepModule
+            from cleep.libs.internals.cleepfilesystem import CleepFilesystem
             from cleep.modules.update.install.install_app_manifest import (
                 InstallManifest,
             )
-            from cleep.libs.internals.cleepfilesystem import CleepFilesystem
         except ImportError as exc:
             self.logger.error(
                 "Unable to import InstallManifest; is Cleep update module installed? (%s)",
@@ -265,6 +264,4 @@ fi
         """
         Run module installation manifests (preinst then postinst)
         """
-        return self.module_run_phase_manifest(
-            module_name, "preinst"
-        ) and self.module_run_phase_manifest(module_name, "postinst")
+        return self.module_run_phase_manifest(module_name, "preinst") and self.module_run_phase_manifest(module_name, "postinst")

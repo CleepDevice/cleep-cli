@@ -1,18 +1,19 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-import time
-from .console import EndlessConsole, Console, AdvancedConsole
-import logging
-from . import config
-import importlib
-import re
 import datetime
+import importlib
+import logging
+import os
+import re
 import shutil
+import sys
+import time
 
-PRAGMA_NO_COVER_PATTERN = r'#\s*pragma\s*:\s*no\s+cover'
+from . import config
+from .console import AdvancedConsole, Console, EndlessConsole
+
+PRAGMA_NO_COVER_PATTERN = r"#\s*pragma\s*:\s*no\s+cover"
 
 
 def coverage_report_to_dict(stdout):
@@ -26,8 +27,8 @@ def coverage_report_to_dict(stdout):
         dict: {'files': [...], 'score': float}
     """
     out = {
-        'files': [],
-        'score': 0.0,
+        "files": [],
+        "score": 0.0,
     }
 
     # Line-anchored paths: the old ((?:/.*?)+\\.py) matched a suffix like
@@ -35,18 +36,20 @@ def coverage_report_to_dict(stdout):
     c = AdvancedConsole()
     results = c.find_in_string(
         stdout,
-        r'^(\S+\.py)\s+(\d+)\s+\d+\s+(\d+)%|^(TOTAL)\s+\d+\s+\d+\s+(\d+)%$',
+        r"^(\S+\.py)\s+(\d+)\s+\d+\s+(\d+)%|^(TOTAL)\s+\d+\s+\d+\s+(\d+)%$",
     )
     for result in results:
         groups = list(filter(None, result[1]))
-        if groups[0].startswith('TOTAL'):
-            out['score'] = int(groups[1]) / 10
+        if groups[0].startswith("TOTAL"):
+            out["score"] = int(groups[1]) / 10
         else:
-            out['files'].append({
-                'file': groups[0],
-                'statements': int(groups[1]),
-                'coverage': int(groups[2]),
-            })
+            out["files"].append(
+                {
+                    "file": groups[0],
+                    "statements": int(groups[1]),
+                    "coverage": int(groups[2]),
+                }
+            )
 
     return out
 
@@ -61,11 +64,11 @@ def is_file_coverage_valid(coverage_info):
     Returns:
         bool: False if the file is fully uncovered or abuses ``pragma: no cover``
     """
-    path = coverage_info['file']
-    if path.find('__init__.py') != -1:
+    path = coverage_info["file"]
+    if path.find("__init__.py") != -1:
         return True
 
-    if coverage_info['statements'] == 0 and coverage_info['coverage'] == 100:
+    if coverage_info["statements"] == 0 and coverage_info["coverage"] == 100:
         logging.error('File "%s" fully uncovered by tests' % path)
         return False
 
@@ -77,28 +80,25 @@ def is_file_coverage_valid(coverage_info):
         lines = fdesc.readlines()
     lines_count = len(lines)
     max_pragma = max(int(lines_count / 150), 1)
-    count_pragma = len(re.findall(PRAGMA_NO_COVER_PATTERN, '\n'.join(lines)))
+    count_pragma = len(re.findall(PRAGMA_NO_COVER_PATTERN, "\n".join(lines)))
     if count_pragma > max_pragma:
-        logging.error(
-            'Number of allowed "no cover" exceed max allowed (1 per 150 source lines) in "%s"'
-            % path
-        )
+        logging.error('Number of allowed "no cover" exceed max allowed (1 per 150 source lines) in "%s"' % path)
         return False
 
     return True
 
 
-class Test():
+class Test:
     """
     Handle test processes
     """
-    COVERAGE_PATH = '/opt/cleep/.coverage'
+
+    COVERAGE_PATH = "/opt/cleep/.coverage"
     # Guard against hung ``coverage run`` after pytest printed its summary.
     MODTESTS_TIMEOUT = 15 * 60
     # Product / developer UI — no stacks, no coverage jargon (admin dump is WP stderr).
     MODTESTS_TIMEOUT_USER_MESSAGE = (
-        'Tests stopped after 15 minutes. Module tests should not take this long '
-        'on a small app; the run was aborted.'
+        "Tests stopped after 15 minutes. Module tests should not take this long " "on a small app; the run was aborted."
     )
 
     def __init__(self):
@@ -146,16 +146,16 @@ class Test():
             return self.__module_version
 
         try:
-            module_ = importlib.import_module('cleep.modules.%s' % (module_name))
-            app_filename = getattr(module_, 'APP_FILENAME', module_name)
+            module_ = importlib.import_module("cleep.modules.%s" % (module_name))
+            app_filename = getattr(module_, "APP_FILENAME", module_name)
             del module_
-            module_ = importlib.import_module('cleep.modules.%s.%s' % (module_name, app_filename))
+            module_ = importlib.import_module("cleep.modules.%s.%s" % (module_name, app_filename))
             class_name = next((item for item in dir(module_) if item.lower() == app_filename.lower()), None)
-            module_class_ = getattr(module_, class_name or '', None)
+            module_class_ = getattr(module_, class_name or "", None)
             self.__module_version = module_class_.MODULE_VERSION
             return self.__module_version
         except:
-            self.logger.exception('Unable to get module version. Is module valid?')
+            self.logger.exception("Unable to get module version. Is module valid?")
             return None
 
     def __get_coverage_errors_and_failures(self, test_filepath):
@@ -171,25 +171,25 @@ class Test():
                 (errors, failures)
 
         """
-        exception = ''
+        exception = ""
         errors = 0
         failures = 0
         notest = False
 
         # coverage output is stored in stderr
-        pattern = r'^FAILED \(((?:failures=(?P<failures>\d+))?|(?:, )?|(?:errors=(?P<errors>\d+))?)*\)$'
-        matches = re.finditer(pattern, '\n'.join(self.__stderr), re.MULTILINE)
+        pattern = r"^FAILED \(((?:failures=(?P<failures>\d+))?|(?:, )?|(?:errors=(?P<errors>\d+))?)*\)$"
+        matches = re.finditer(pattern, "\n".join(self.__stderr), re.MULTILINE)
         for matchNum, match in enumerate(matches, start=1):
             indexes = match.groupdict()
-            errors = indexes['errors'] if indexes['errors'] else 0
-            failures = indexes['failures'] if indexes['failures'] else 0
+            errors = indexes["errors"] if indexes["errors"] else 0
+            failures = indexes["failures"] if indexes["failures"] else 0
 
         if not os.path.exists(test_filepath):
-            notest = 'no test, '
-            exception = ''
+            notest = "no test, "
+            exception = ""
         else:
-            notest = ''
-            exception = 'run error, ' if errors == 0 and failures == 0 else ''
+            notest = ""
+            exception = "run error, " if errors == 0 and failures == 0 else ""
 
         return (errors, failures, exception, notest)
 
@@ -204,8 +204,8 @@ class Test():
         Returns:
             string: coverage file
         """
-        cov_file = os.path.join(self.COVERAGE_PATH, '%s.%s.cov' % (module_name, module_version))
-        self.logger.debug('Coverage file = %s' % cov_file)
+        cov_file = os.path.join(self.COVERAGE_PATH, "%s.%s.cov" % (module_name, module_version))
+        self.logger.debug("Coverage file = %s" % cov_file)
         return cov_file
 
     def __get_module_tests_path(self, module_name):
@@ -218,7 +218,7 @@ class Test():
         Returns:
             string: module tests path
         """
-        return '%s/%s/tests' % (config.MODULES_SRC, module_name)
+        return "%s/%s/tests" % (config.MODULES_SRC, module_name)
 
     def __get_module_root_path(self, module_name):
         """
@@ -232,28 +232,36 @@ class Test():
         """
         return os.path.join(config.MODULES_SRC, module_name)
 
-    def __coverage_simple_command(self, path, coverage_command, coverage_options='', coverage_file=None, timeout=30.0, quiet=True):
-        coverage_file = 'COVERAGE_FILE=%s ' % coverage_file if coverage_file else ''
-        
+    def __coverage_simple_command(
+        self, path, coverage_command, coverage_options="", coverage_file=None, timeout=30.0, quiet=True
+    ):
+        coverage_file = "COVERAGE_FILE=%s " % coverage_file if coverage_file else ""
+
         cmd = """
 cd "%(path)s"
 %(coverage_file)scoverage %(command)s %(options)s
         """ % {
-            'coverage_file': coverage_file,
-            'path': path,
-            'command': coverage_command,
-            'options': coverage_options,
+            "coverage_file": coverage_file,
+            "path": path,
+            "command": coverage_command,
+            "options": coverage_options,
         }
-        self.logger.debug('Coverage cmd: %s', cmd)
+        self.logger.debug("Coverage cmd: %s", cmd)
         c = Console()
         res = c.command(cmd, timeout=timeout)
-        if res['returncode'] != 0 or res['killed']:
+        if res["returncode"] != 0 or res["killed"]:
             if len(res["stdout"]) == 0 or not res["stdout"][0].startswith("No data to"):
-                self.logger.error('Error during command execution [%s] (killed: %s): %s - %s', res["returncode"], res["killed"], res["stdout"], res["stderr"])
+                self.logger.error(
+                    "Error during command execution [%s] (killed: %s): %s - %s",
+                    res["returncode"],
+                    res["killed"],
+                    res["stdout"],
+                    res["stderr"],
+                )
             return False
 
-        if not quiet and res.get('stderr'):
-            self.logger.warning('Warning on stderr: %s', res.get('stderr'))
+        if not quiet and res.get("stderr"):
+            self.logger.warning("Warning on stderr: %s", res.get("stderr"))
 
         return res
 
@@ -272,7 +280,7 @@ cd "%(path)s"
             bool: True if process succeed, False otherwise
         """
         # checking module path
-        path = os.path.join(config.MODULES_SRC, module_name, 'tests')
+        path = os.path.join(config.MODULES_SRC, module_name, "tests")
         if not os.path.exists(path):
             self.logger.error('Specified module "%s" does not exist' % (module_name))
             return False
@@ -283,9 +291,9 @@ cd "%(path)s"
             return False
 
         if functional:
-            self.logger.info('Running module functional tests...')
+            self.logger.info("Running module functional tests...")
         else:
-            self.logger.info('Running unit tests...')
+            self.logger.info("Running unit tests...")
         coverage_file_path = self.__get_coverage_file(module_name, module_version)
         module_root_path = self.__get_module_root_path(module_name)
         if pattern:
@@ -294,7 +302,7 @@ cd "%(path)s"
             cmd = self.__get_functional_tests_cmd(module_root_path)
         else:
             cmd = self.__get_tests_cmd_with_coverage(module_root_path, coverage_file_path)
-        self.logger.debug('Test cmd: %s' % cmd)
+        self.logger.debug("Test cmd: %s" % cmd)
         self.__endless_command_running = True
         self.__reset_stds()
         # Functional / pattern runs are usually short; full coverage runs need a
@@ -318,22 +326,22 @@ cd "%(path)s"
 
         # display coverage report
         if display_coverage and not functional:
-            self.logger.debug('Display coverage')
+            self.logger.debug("Display coverage")
             self.logger.info(self.module_tests_coverage(module_name))
 
         # copy coverage file to standart location (in module tests directory) for coverage report tools
         if copy_to and not functional:
             if not os.path.isfile(coverage_file_path):
-                self.logger.error('Coverage file missing: %s' % coverage_file_path)
+                self.logger.error("Coverage file missing: %s" % coverage_file_path)
                 return False
-            shutil.copyfile(coverage_file_path, os.path.join(copy_to, '.coverage'))
+            shutil.copyfile(coverage_file_path, os.path.join(copy_to, ".coverage"))
 
-        self.logger.debug('Return code: %s' % self.__endless_command_return_code)
+        self.logger.debug("Return code: %s" % self.__endless_command_return_code)
         # pytest exit code 5 = no tests collected (app has no @pytest.mark.functional)
         if functional and self.__endless_command_return_code == 5:
             self.logger.info('No functional tests for module "%s" — OK' % module_name)
             return True
-        if self.__endless_command_return_code!=0:
+        if self.__endless_command_return_code != 0:
             return False
 
         return True
@@ -345,8 +353,8 @@ cd "%(path)s"
         ``modtests_site/sitecustomize.py`` monkey-patches gevent (production-like)
         and registers faulthandler for admin dumps on EndlessConsole timeout.
         """
-        site_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modtests_site')
-        return '%s:%s' % (site_dir, module_root_path)
+        site_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "modtests_site")
+        return "%s:%s" % (site_dir, module_root_path)
 
     def __get_tests_cmd_with_coverage(self, module_root_path, coverage_file_path):
         """
@@ -400,38 +408,38 @@ PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest --tb=short -ra -m "not func
             string or dict according to as_json option
         """
         # checking module path
-        path = os.path.join(config.MODULES_SRC, module_name, 'tests')
+        path = os.path.join(config.MODULES_SRC, module_name, "tests")
         if not os.path.exists(path):
             raise Exception('Specified module "%s" does not exist' % (module_name))
 
         module_version = self.__get_module_version(module_name)
         if module_version is None:
-            raise Exception('Module version not found')
+            raise Exception("Module version not found")
 
         coverage_file = self.__get_coverage_file(module_name, module_version)
         if not os.path.exists(coverage_file):
-            raise Exception('No coverage file found. Did tests run ?')
+            raise Exception("No coverage file found. Did tests run ?")
 
         report = self.__coverage_simple_command(
             self.__get_module_root_path(module_name),
-            'report',
-            '-m -i' if missing else '-i',
+            "report",
+            "-m -i" if missing else "-i",
             coverage_file,
             quiet=quiet,
         )
         if not report:
-            raise Exception('Error executing coverage report')
+            raise Exception("Error executing coverage report")
 
-        stdout = '\n'.join(report['stdout'])
+        stdout = "\n".join(report["stdout"])
         if not as_json:
             return stdout
         data = self.__coverage_to_dict(stdout)
         root = self.__get_module_root_path(module_name)
-        for entry in data['files']:
-            path = entry['file']
+        for entry in data["files"]:
+            path = entry["file"]
             if not os.path.isabs(path):
                 path = os.path.join(root, path)
-            entry['file'] = os.path.normpath(path)
+            entry["file"] = os.path.normpath(path)
         return data
 
     def __get_core_tests_path(self):
@@ -441,7 +449,7 @@ PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest --tb=short -ra -m "not func
         Returns:
             string: core tests path
         """
-        return '%s/tests' % (config.CORE_SRC)
+        return "%s/tests" % (config.CORE_SRC)
 
     def __get_core_repo_path(self):
         """
@@ -451,7 +459,9 @@ PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest --tb=short -ra -m "not func
         """
         return config.REPO_DIR
 
-    def core_tests(self, display_coverage=False, display_test_output=False, xml=False, quiet=True, pattern=None, functional=False):
+    def core_tests(
+        self, display_coverage=False, display_test_output=False, xml=False, quiet=True, pattern=None, functional=False
+    ):
         """
         Execute core unit tests and display process output on stdout
 
@@ -471,32 +481,32 @@ PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest --tb=short -ra -m "not func
 
         # clear previous results (run from repo root where .coverage is written).
         # 30s: Pi CI can be slow right after mandatory modssync / heavy pip I/O.
-        if self.__coverage_simple_command(repo_dir, 'erase', timeout=30.0) == False:
-            self.logger.error('Unable to clear previous tests results')
+        if self.__coverage_simple_command(repo_dir, "erase", timeout=30.0) == False:
+            self.logger.error("Unable to clear previous tests results")
             return False
 
         if functional:
-            self.logger.info('Running core functional tests (pytest, real OS binaries)...')
-            marker_opt = '-m functional'
-            env_prefix = 'CLEEP_FUNCTIONAL_TESTS=1 '
+            self.logger.info("Running core functional tests (pytest, real OS binaries)...")
+            marker_opt = "-m functional"
+            env_prefix = "CLEEP_FUNCTIONAL_TESTS=1 "
         else:
-            self.logger.info('Running core unit tests (pytest)...')
+            self.logger.info("Running core unit tests (pytest)...")
             marker_opt = '-m "not functional"'
-            env_prefix = ''
-        pattern_opt = '-k "%s"' % pattern if pattern else ''
+            env_prefix = ""
+        pattern_opt = '-k "%s"' % pattern if pattern else ""
         # Always keep short failure tracebacks (+ failed/error summary) so CI logs are actionable
-        verbosity = '-v --tb=short -ra' if display_test_output else '-q --tb=short -ra'
+        verbosity = "-v --tb=short -ra" if display_test_output else "-q --tb=short -ra"
         cmd = """
 cd "%(repo_dir)s"
 %(env_prefix)sPYTHONPATH=. coverage run --omit="*/lib/python*/*","*/tests/*","*test_*.py" --source=cleep --concurrency=gevent -m pytest %(verbosity)s %(marker_opt)s cleep/tests %(pattern_opt)s
         """ % {
-            'repo_dir': repo_dir,
-            'env_prefix': env_prefix,
-            'verbosity': verbosity,
-            'marker_opt': marker_opt,
-            'pattern_opt': pattern_opt,
+            "repo_dir": repo_dir,
+            "env_prefix": env_prefix,
+            "verbosity": verbosity,
+            "marker_opt": marker_opt,
+            "pattern_opt": pattern_opt,
         }
-        self.logger.debug('Test cmd: %s' % cmd)
+        self.logger.debug("Test cmd: %s" % cmd)
         self.__endless_command_running = True
         self.__reset_stds()
         console_callback = self.__console_callback if display_test_output else self.__quiet_console_callback
@@ -507,7 +517,7 @@ cd "%(repo_dir)s"
             while self.__endless_command_running:
                 time.sleep(0.25)
         except KeyboardInterrupt:
-            self.logger.warning('Interrupted — stopping tests...')
+            self.logger.warning("Interrupted — stopping tests...")
             c.kill()
             while self.__endless_command_running:
                 time.sleep(0.1)
@@ -521,11 +531,11 @@ cd "%(repo_dir)s"
             logging.info(coverage)
 
         duration = str(datetime.timedelta(seconds=(int(time.time()) - start)))
-        self.logger.info('-' * 50)
-        self.logger.info('Tests report:')
-        self.logger.info('  Duration: %s' % duration)
-        self.logger.info('  Result: %s' % ('OK' if success else 'FAILED'))
-        self.logger.info('-' * 50)
+        self.logger.info("-" * 50)
+        self.logger.info("Tests report:")
+        self.logger.info("  Duration: %s" % duration)
+        self.logger.info("  Result: %s" % ("OK" if success else "FAILED"))
+        self.logger.info("-" * 50)
 
         return success
 
@@ -547,10 +557,9 @@ cd "%(repo_dir)s"
         command = "xml" if xml else "report"
         res = self.__coverage_simple_command(repo_dir, command, "--ignore-errors", timeout=120.0, quiet=quiet)
         if res == False:
-            raise Exception('Error generating coverage results')
+            raise Exception("Error generating coverage results")
 
-        stdout = '\n'.join(res.get('stdout', []))
+        stdout = "\n".join(res.get("stdout", []))
         if not as_json:
             return stdout
         return self.__coverage_to_dict(stdout)
-

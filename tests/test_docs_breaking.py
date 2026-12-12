@@ -29,9 +29,7 @@ def test_compare_doc_args_detects_removed_parameter():
 def test_compare_doc_args_detects_required_new_parameter():
     docs = Docs()
     errors, warnings = [], []
-    new_doc = {
-        "ping": {"args": [_arg("a"), _arg("b", optional=False)], "returns": []}
-    }
+    new_doc = {"ping": {"args": [_arg("a"), _arg("b", optional=False)], "returns": []}}
     old_doc = {"ping": {"args": [_arg("a")], "returns": []}}
     docs._Docs__compare_doc_args(new_doc, old_doc, errors, warnings)
     assert any("new parameter" in err for err in errors)
@@ -40,9 +38,7 @@ def test_compare_doc_args_detects_required_new_parameter():
 def test_compare_doc_args_allows_optional_new_parameter():
     docs = Docs()
     errors, warnings = [], []
-    new_doc = {
-        "ping": {"args": [_arg("a"), _arg("b", optional=True)], "returns": []}
-    }
+    new_doc = {"ping": {"args": [_arg("a"), _arg("b", optional=True)], "returns": []}}
     old_doc = {"ping": {"args": [_arg("a")], "returns": []}}
     docs._Docs__compare_doc_args(new_doc, old_doc, errors, warnings)
     assert errors == []
@@ -80,11 +76,7 @@ def test_compare_doc_returns_detects_removed_type():
 def test_compare_doc_returns_detects_format_change():
     docs = Docs()
     errors, warnings = [], []
-    new_doc = {
-        "ping": {"args": [], "returns": [_ret("dict", formats=["a"])]}
-    }
-    old_doc = {
-        "ping": {"args": [], "returns": [_ret("dict", formats=["b"])]}
-    }
+    new_doc = {"ping": {"args": [], "returns": [_ret("dict", formats=["a"])]}}
+    old_doc = {"ping": {"args": [], "returns": [_ret("dict", formats=["b"])]}}
     docs._Docs__compare_doc_returns(new_doc, old_doc, errors, warnings)
     assert any("formats updated" in warn for warn in warnings)

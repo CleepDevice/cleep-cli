@@ -1,15 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-from .console import Console
 import logging
-from . import config
-import shutil
+import os
 import re
+import shutil
+import sys
 
-class Module():
+from . import config
+from .console import Console
+
+
+class Module:
     """
     Module class
     """
@@ -842,8 +844,8 @@ a:hover.icon.icon-home {
             firmware (string): optional firmware kind (``uf2`` or ``micropython``)
             with_firmware (bool): deprecated alias for ``firmware="uf2"``
         """
-        module_name = re.sub('[^0-9a-zA-Z]+', '', module_name).lstrip('0123456789').lower()
-        self.logger.debug('Module name to create: %s' % module_name)
+        module_name = re.sub("[^0-9a-zA-Z]+", "", module_name).lstrip("0123456789").lower()
+        self.logger.debug("Module name to create: %s" % module_name)
         path = os.path.join(config.MODULES_SRC, module_name)
         self.logger.info('Creating module "%s" in "%s"' % (module_name, path))
 
@@ -852,6 +854,7 @@ a:hover.icon.icon-home {
             return False
         category = (category or "APPLICATION").upper()
         from cleep.common import CATEGORIES
+
         if category not in CATEGORIES.ALL:
             self.logger.error('Unsupported category "%s"' % category)
             return False
@@ -873,7 +876,7 @@ a:hover.icon.icon-home {
         tags_repr = "[" + ", ".join("'%s'" % tag.replace("'", "") for tag in tags) + "]"
         deps_clean = []
         for dep in deps or []:
-            dep_name = re.sub('[^0-9a-zA-Z]+', '', str(dep)).lstrip('0123456789').lower()
+            dep_name = re.sub("[^0-9a-zA-Z]+", "", str(dep)).lstrip("0123456789").lower()
             if dep_name and dep_name != module_name and dep_name not in deps_clean:
                 deps_clean.append(dep_name)
         deps_repr = "[" + ", ".join("'%s'" % dep for dep in deps_clean) + "]"
@@ -882,38 +885,49 @@ a:hover.icon.icon-home {
         url_repr = self._skel_url(url)
         extras = self.__base_class_extras(base_class)
 
-        title = 'Welcome to %s\'s documentation!' % module_name.capitalize()
+        title = "Welcome to %s's documentation!" % module_name.capitalize()
         templates = {
-            'ANGULAR_SERVICE': self.ANGULAR_SERVICE_SKEL % {'MODULE_NAME': module_name, 'MODULE_NAME_CAPITALIZED': module_name.capitalize()},
-            'ANGULAR_CONTROLLER': self.ANGULAR_CONTROLLER_SKEL % {'MODULE_NAME': module_name, 'MODULE_NAME_CAPITALIZED': module_name.capitalize()},
-            'ANGULAR_CONTROLLER_TEMPLATE': self.ANGULAR_CONTROLLER_TEMPLATE_SKEL % {'MODULE_NAME': module_name, 'MODULE_NAME_CAPITALIZED': module_name.capitalize()},
-            'DESC': self.DESC_SKEL % {'MODULE_NAME': module_name, 'MODULE_NAME_CAPITALIZED': module_name.capitalize()},
-            'PYTHON_MODULE': self.PYTHON_MODULE_SKEL % {
-                'MODULE_NAME': module_name,
-                'MODULE_NAME_CAPITALIZED': module_name.capitalize(),
-                'BASE_CLASS': base_class,
-                'MODULE_TAGS': tags_repr,
-                'MODULE_DEPS': deps_repr,
-                'MODULE_DESCRIPTION': description_repr,
-                'MODULE_LONGDESCRIPTION': long_description_repr,
-                'MODULE_URLSITE': url_repr,
-                'MODULE_CATEGORY': category,
-                'EXTRA_IMPORTS': extras['extra_imports'],
-                'EXTRA_MEMBERS': extras['extra_members'],
-                'EXTRA_METHODS': extras['extra_methods'],
+            "ANGULAR_SERVICE": self.ANGULAR_SERVICE_SKEL
+            % {"MODULE_NAME": module_name, "MODULE_NAME_CAPITALIZED": module_name.capitalize()},
+            "ANGULAR_CONTROLLER": self.ANGULAR_CONTROLLER_SKEL
+            % {"MODULE_NAME": module_name, "MODULE_NAME_CAPITALIZED": module_name.capitalize()},
+            "ANGULAR_CONTROLLER_TEMPLATE": self.ANGULAR_CONTROLLER_TEMPLATE_SKEL
+            % {"MODULE_NAME": module_name, "MODULE_NAME_CAPITALIZED": module_name.capitalize()},
+            "DESC": self.DESC_SKEL % {"MODULE_NAME": module_name, "MODULE_NAME_CAPITALIZED": module_name.capitalize()},
+            "PYTHON_MODULE": self.PYTHON_MODULE_SKEL
+            % {
+                "MODULE_NAME": module_name,
+                "MODULE_NAME_CAPITALIZED": module_name.capitalize(),
+                "BASE_CLASS": base_class,
+                "MODULE_TAGS": tags_repr,
+                "MODULE_DEPS": deps_repr,
+                "MODULE_DESCRIPTION": description_repr,
+                "MODULE_LONGDESCRIPTION": long_description_repr,
+                "MODULE_URLSITE": url_repr,
+                "MODULE_CATEGORY": category,
+                "EXTRA_IMPORTS": extras["extra_imports"],
+                "EXTRA_MEMBERS": extras["extra_members"],
+                "EXTRA_METHODS": extras["extra_methods"],
             },
-            'TEST_DEFAULT': self.TEST_DEFAULT % {'MODULE_NAME': module_name, 'MODULE_NAME_CAPITALIZED': module_name.capitalize()},
-            'CONFTEST_DEFAULT': self.CONFTEST_DEFAULT,
-            'PYTEST_INI_DEFAULT': self.PYTEST_INI_DEFAULT,
-            'DOCS_CONF_PY': self.DOCS_CONF_PY % {'MODULE_NAME': module_name, 'MODULE_NAME_CAPITALIZED': module_name.capitalize()},
-            'DOCS_INDEX_RST': self.DOCS_INDEX_RST % {'MODULE_NAME': module_name, 'MODULE_NAME_CAPITALIZED': module_name.capitalize(), 'TITLE': title, 'LINE': '='*len(title)},
-            'DOCS_CLEEP_CSS': self.DOCS_CLEEP_CSS,
-            'CHANGELOG': self.CHANGELOG,
-            'GIT_IGNORE': self.GIT_IGNORE,
+            "TEST_DEFAULT": self.TEST_DEFAULT % {"MODULE_NAME": module_name, "MODULE_NAME_CAPITALIZED": module_name.capitalize()},
+            "CONFTEST_DEFAULT": self.CONFTEST_DEFAULT,
+            "PYTEST_INI_DEFAULT": self.PYTEST_INI_DEFAULT,
+            "DOCS_CONF_PY": self.DOCS_CONF_PY % {"MODULE_NAME": module_name, "MODULE_NAME_CAPITALIZED": module_name.capitalize()},
+            "DOCS_INDEX_RST": self.DOCS_INDEX_RST
+            % {
+                "MODULE_NAME": module_name,
+                "MODULE_NAME_CAPITALIZED": module_name.capitalize(),
+                "TITLE": title,
+                "LINE": "=" * len(title),
+            },
+            "DOCS_CLEEP_CSS": self.DOCS_CLEEP_CSS,
+            "CHANGELOG": self.CHANGELOG,
+            "GIT_IGNORE": self.GIT_IGNORE,
         }
 
         c = Console()
-        resp = c.command("""
+        resp = c.command(
+            """
 /bin/mkdir -p "%(MODULE_DIR)s/backend"
 /usr/bin/touch "%(MODULE_DIR)s/backend/__init__.py"
 /bin/echo "%(PYTHON_MODULE)s" > %(MODULE_DIR)s/backend/%(MODULE_NAME)s.py
@@ -935,25 +949,28 @@ a:hover.icon.icon-home {
 /bin/echo "%(DOCS_CLEEP_CSS)s" > %(MODULE_DIR)s/docs/_static/cleep.css
 /bin/echo "%(CHANGELOG)s" > %(MODULE_DIR)s/CHANGELOG.md
 /bin/echo "%(GIT_IGNORE)s" > %(MODULE_DIR)s/.gitignore
-""" % {
-            'MODULE_DIR': path,
-            'MODULE_NAME': module_name,
-            'DESC': templates['DESC'],
-            'ANGULAR_SERVICE': templates['ANGULAR_SERVICE'],
-            'ANGULAR_CONTROLLER': templates['ANGULAR_CONTROLLER'],
-            'ANGULAR_CONTROLLER_TEMPLATE': templates['ANGULAR_CONTROLLER_TEMPLATE'],
-            'PYTHON_MODULE': templates['PYTHON_MODULE'],
-            'TEST_DEFAULT': templates['TEST_DEFAULT'],
-            'CONFTEST_DEFAULT': templates['CONFTEST_DEFAULT'],
-            'PYTEST_INI_DEFAULT': templates['PYTEST_INI_DEFAULT'],
-            'DOCS_CONF_PY': templates['DOCS_CONF_PY'],
-            'DOCS_INDEX_RST': templates['DOCS_INDEX_RST'],
-            'DOCS_CLEEP_CSS': templates['DOCS_CLEEP_CSS'],
-            'CHANGELOG': templates['CHANGELOG'],
-            'GIT_IGNORE': templates['GIT_IGNORE'],
-        }, 10)
-        if resp['killed'] or resp['returncode'] != 0:
-            self.logger.error('Error occured while creating application: %s' % ('killed' if resp['killed'] else resp['stderr']))
+"""
+            % {
+                "MODULE_DIR": path,
+                "MODULE_NAME": module_name,
+                "DESC": templates["DESC"],
+                "ANGULAR_SERVICE": templates["ANGULAR_SERVICE"],
+                "ANGULAR_CONTROLLER": templates["ANGULAR_CONTROLLER"],
+                "ANGULAR_CONTROLLER_TEMPLATE": templates["ANGULAR_CONTROLLER_TEMPLATE"],
+                "PYTHON_MODULE": templates["PYTHON_MODULE"],
+                "TEST_DEFAULT": templates["TEST_DEFAULT"],
+                "CONFTEST_DEFAULT": templates["CONFTEST_DEFAULT"],
+                "PYTEST_INI_DEFAULT": templates["PYTEST_INI_DEFAULT"],
+                "DOCS_CONF_PY": templates["DOCS_CONF_PY"],
+                "DOCS_INDEX_RST": templates["DOCS_INDEX_RST"],
+                "DOCS_CLEEP_CSS": templates["DOCS_CLEEP_CSS"],
+                "CHANGELOG": templates["CHANGELOG"],
+                "GIT_IGNORE": templates["GIT_IGNORE"],
+            },
+            10,
+        )
+        if resp["killed"] or resp["returncode"] != 0:
+            self.logger.error("Error occured while creating application: %s" % ("killed" if resp["killed"] else resp["stderr"]))
             shutil.rmtree(path)
             return False
 
@@ -962,7 +979,7 @@ a:hover.icon.icon-home {
                 shutil.rmtree(path)
                 return False
 
-        self.logger.info('Done')
+        self.logger.info("Done")
         return True
 
     def __scaffold_firmware(self, console, module_path, module_name, firmware_kind):
@@ -1024,14 +1041,14 @@ a:hover.icon.icon-home {
         Args:
             module_name (string): module name
         """
-        #build all module paths
+        # build all module paths
         paths = [
             os.path.join(config.MODULES_DST, module_name),
             os.path.join(config.MODULES_HTML_DST, module_name),
             os.path.join(config.MODULES_SCRIPTS_DST, module_name),
         ]
         self.logger.info('Deleting module "%s" in "%s"' % (module_name, paths))
-        
+
         deleted = False
         for path in paths:
             if os.path.exists(path):
@@ -1040,7 +1057,6 @@ a:hover.icon.icon-home {
                 deleted = True
 
         if not deleted:
-            self.logger.info('Nothing has been deleted')
+            self.logger.info("Nothing has been deleted")
 
         return True
-

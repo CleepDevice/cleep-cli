@@ -1,20 +1,22 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import base64
+import importlib
+import json
+import logging
 import os
 import time
-import json
-from .console import EndlessConsole, Console
-import logging
-from . import config
-import importlib
 from datetime import datetime
+from urllib.parse import quote
+
 from github import Github
 from github.GithubException import BadCredentialsException, UnknownObjectException
-from urllib.parse import quote
-import base64
-from .cleepapi import CleepApi, http_request, ensure_cleep_rpc, CLEEP_BOOT_TIMEOUT
 from semver import Version
+
+from . import config
+from .cleepapi import CLEEP_BOOT_TIMEOUT, CleepApi, ensure_cleep_rpc, http_request
+from .console import Console, EndlessConsole
 
 
 class Docs:
@@ -41,10 +43,7 @@ class Docs:
         self.__module_author = None
 
     def __console_callback(self, stdout, stderr):
-        self.logger.info(
-            (stdout if stdout is not None else "")
-            + (stderr if stderr is not None else "")
-        )
+        self.logger.info((stdout if stdout is not None else "") + (stderr if stderr is not None else ""))
 
     def __console_end_callback(self, return_code, killed):
         self.__endless_command_running = False
@@ -70,9 +69,7 @@ class Docs:
             module_ = importlib.import_module("cleep.modules.%s" % (module_name))
             app_filename = getattr(module_, "APP_FILENAME", module_name)
             del module_
-            module_ = importlib.import_module(
-                "cleep.modules.%s.%s" % (module_name, app_filename)
-            )
+            module_ = importlib.import_module("cleep.modules.%s.%s" % (module_name, app_filename))
             class_name = next(
                 (item for item in dir(module_) if item.lower() == app_filename.lower()),
                 None,
@@ -97,9 +94,7 @@ class Docs:
         # checking module path
         path = os.path.join(config.MODULES_SRC, module_name, "docs")
         if not os.path.exists(path):
-            self.logger.error(
-                'Docs directory for module "%s" does not exist' % (module_name)
-            )
+            self.logger.error('Docs directory for module "%s" does not exist' % (module_name))
             return False
 
         module_data = self.__get_module_data(module_name)
@@ -155,10 +150,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
             "AUTHOR": module_data["author"],
             "VERSION": module_data["version"],
             "DISPLAY_TEXT": (
-                'echo; echo; echo "========== DOC PREVIEW =========="; echo; cat "%s-docs.txt"'
-                % module_name
-                if preview
-                else ""
+                'echo; echo; echo "========== DOC PREVIEW =========="; echo; cat "%s-docs.txt"' % module_name if preview else ""
             ),
         }
 
@@ -183,17 +175,12 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
         # check module path
         docs_path = os.path.join(config.MODULES_SRC, module_name, "docs")
         if not os.path.exists(docs_path):
-            self.logger.error(
-                'Docs directory for module "%s" does not exist' % (module_name)
-            )
+            self.logger.error('Docs directory for module "%s" does not exist' % (module_name))
             return False
 
         zip_path = os.path.join(docs_path, "%s-docs.zip" % module_name)
         if not os.path.exists(zip_path):
-            self.logger.error(
-                'There is no documentation archive generated for module "%s"'
-                % (module_name)
-            )
+            self.logger.error('There is no documentation archive generated for module "%s"' % (module_name))
             return False
 
         self.logger.info("DOC_ARCHIVE=%s" % zip_path)
@@ -216,10 +203,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
             return self.__generate_module_docs_by_api_call(module_name)
         except Exception as error:
             self.logger.error("Unable to generate %s documentation: %s", module_name, error)
-            raise Exception(
-                "Error generating %s documentation via Cleep RPC: %s"
-                % (module_name, error)
-            ) from error
+            raise Exception("Error generating %s documentation via Cleep RPC: %s" % (module_name, error)) from error
 
     def __generate_module_docs_by_api_call(self, module_name):
         """
@@ -243,18 +227,13 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
                     error,
                 )
                 time.sleep(2.0)
-        raise Exception(
-            "Documentation endpoint for %s not ready after %.0fs: %s"
-            % (module_name, CLEEP_BOOT_TIMEOUT, last_error)
-        )
+        raise Exception("Documentation endpoint for %s not ready after %.0fs: %s" % (module_name, CLEEP_BOOT_TIMEOUT, last_error))
 
     def __generate_module_docs_by_command_line(self, module_name):
         """
         Legacy fallback: ``cleep --cidoc`` (full cold boot). Prefer RPC path.
         """
-        self.logger.warning(
-            "Falling back to cleep --cidoc=%s (slow; prefer live RPC)", module_name
-        )
+        self.logger.warning("Falling back to cleep --cidoc=%s (slow; prefer live RPC)", module_name)
         console = Console()
         resp = console.command(f"cleep --cidoc={module_name}", timeout=CLEEP_BOOT_TIMEOUT)
         self.logger.debug("Resp: %s", resp)
@@ -262,10 +241,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
         if resp["returncode"] != 0 or resp.get("killed"):
             detail = "killed by timeout" if resp.get("killed") else resp
             self.logger.error("Unable to generate %s doc: %s", module_name, detail)
-            raise Exception(
-                "Error generating %s documentation (cidoc %s)"
-                % (module_name, detail)
-            )
+            raise Exception("Error generating %s documentation (cidoc %s)" % (module_name, detail))
 
         return json.loads("".join(resp["stdout"]))
 
@@ -332,9 +308,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
 
         # publish docs
         if publish:
-            self.logger.info(
-                "=> Publishing documentation for Cleep v%s...", config.CORE_VERSION
-            )
+            self.logger.info("=> Publishing documentation for Cleep v%s...", config.CORE_VERSION)
             return self.publish_core_docs()
 
         return True
@@ -346,13 +320,10 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
         c = Console()
 
         # check
-        docs_archive_path = os.path.join(
-            config.REPO_DIR, "docs/", self.DOCS_ARCHIVE_NAME
-        )
+        docs_archive_path = os.path.join(config.REPO_DIR, "docs/", self.DOCS_ARCHIVE_NAME)
         if not os.path.exists(docs_archive_path):
             self.logger.error(
-                'Core has no docs archive generated (%s). Please run "cleep-cli coredocs" first'
-                % docs_archive_path
+                'Core has no docs archive generated (%s). Please run "cleep-cli coredocs" first' % docs_archive_path
             )
             return False
 
@@ -368,10 +339,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
         resp = c.command(cmd, 60)
         self.logger.debug("Clone resp: %s" % resp)
         if resp["returncode"] != 0 or resp["killed"]:
-            self.logger.error(
-                "Error occured while cloning repository: %s"
-                % ("killed" if resp["killed"] else resp["stderr"])
-            )
+            self.logger.error("Error occured while cloning repository: %s" % ("killed" if resp["killed"] else resp["stderr"]))
             return False
 
         # add docs
@@ -387,8 +355,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
         self.logger.debug("Unzip resp: %s" % resp)
         if resp["returncode"] != 0 or resp["killed"]:
             self.logger.error(
-                "Error occured while unzipping core docs archive: %s"
-                % ("killed" if resp["killed"] else resp["stderr"])
+                "Error occured while unzipping core docs archive: %s" % ("killed" if resp["killed"] else resp["stderr"])
             )
             return False
 
@@ -402,10 +369,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
         resp = c.command(cmd, 60)
         self.logger.debug("Commit resp: %s" % resp)
         if resp["returncode"] != 0 or resp["killed"]:
-            self.logger.error(
-                "Error occured while pushing changes: %s"
-                % ("killed" if resp["killed"] else resp["stderr"])
-            )
+            self.logger.error("Error occured while pushing changes: %s" % ("killed" if resp["killed"] else resp["stderr"]))
             return False
 
         return True
@@ -439,9 +403,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
                     doc_file,
                 )
                 return data
-        raise Exception(
-            "Doc file is not valid JSON (empty or polluted): %s" % doc_file
-        )
+        raise Exception("Doc file is not valid JSON (empty or polluted): %s" % doc_file)
 
     def publish_module_docs(
         self,
@@ -466,9 +428,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
             bool: True if publication succeed, False otherwise
         """
         try:
-            version = (
-                module_version[1:] if module_version.startswith("v") else module_version
-            )
+            version = module_version[1:] if module_version.startswith("v") else module_version
             Version.parse(version)
         except ValueError as error:
             raise Exception(str(error))
@@ -489,18 +449,12 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
                 "version": module_version,
                 "doc": documentation,
             }
-            self.__create_or_update_repo_doc_file(
-                module_name, latest_file_path, latest_content, file_sha, repo
-            )
+            self.__create_or_update_repo_doc_file(module_name, latest_file_path, latest_content, file_sha, repo)
 
             # version doc file
-            version_file_path = self.__get_app_doc_file_path(
-                module_name, module_version
-            )
+            version_file_path = self.__get_app_doc_file_path(module_name, module_version)
             _, file_sha = self.__get_github_app_doc_file(version_file_path, repo)
-            self.__create_or_update_repo_doc_file(
-                module_name, version_file_path, documentation, file_sha, repo
-            )
+            self.__create_or_update_repo_doc_file(module_name, version_file_path, documentation, file_sha, repo)
 
             return True
 
@@ -508,9 +462,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
             self.logger.exception("Unable to update doc file in repo")
             return False
 
-    def __create_or_update_repo_doc_file(
-        self, module_name, file_path, file_content, file_sha, repo
-    ):
+    def __create_or_update_repo_doc_file(self, module_name, file_path, file_content, file_sha, repo):
         """
         Process create or update file in repo according to file_sha value
 
@@ -531,9 +483,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
                 file_sha,
             )
         else:
-            repo.create_file(
-                file_path, create_commit_message, json.dumps(file_content, indent=2)
-            )
+            repo.create_file(file_path, create_commit_message, json.dumps(file_content, indent=2))
 
     def __get_github_app_doc_file(self, file_path, repo):
         """
@@ -630,8 +580,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
             new_doc = self.generate_module_docs(module_name)
         except Exception as error:
             raise Exception(
-                "Breaking-changes check could not generate current %s documentation: %s"
-                % (module_name, error)
+                "Breaking-changes check could not generate current %s documentation: %s" % (module_name, error)
             ) from error
         old_doc = self.__get_latest_app_doc_file_from_url(module_name)
 
@@ -670,16 +619,12 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
 
             self.logger.debug(" -> args length: %s VS %s", len(new_args), len(old_args))
             if len(new_args) < len(old_args):
-                errors.append(
-                    f"Command {cmd_name} has a parameter that was removed. This is not allowed."
-                )
+                errors.append(f"Command {cmd_name} has a parameter that was removed. This is not allowed.")
                 continue
 
             if len(new_args) > len(old_args):
                 error_found = False
-                for index, new_arg in enumerate(
-                    new_args[len(old_args) - len(new_args) :]
-                ):
+                for index, new_arg in enumerate(new_args[len(old_args) - len(new_args) :]):
                     if not new_arg["optional"]:
                         errors.append(
                             f"Command {cmd_name} has new parameter {new_arg['name']} added in new version but has not default value. This will cause command call failure."
@@ -699,9 +644,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
                     errors.append(
                         f"Command {cmd_name} argument {new_arg['name']} order has changed. This could cause command call failure."
                     )
-                self.logger.debug(
-                    " -> arg type: %s VS %s", new_arg["type"], old_args[index]["type"]
-                )
+                self.logger.debug(" -> arg type: %s VS %s", new_arg["type"], old_args[index]["type"])
                 if new_arg["type"] != old_args[index]["type"]:
                     warnings.append(
                         f"Command {cmd_name} argument {new_arg['name']} type is different from previous version ({old_args[index]['type']}). This could create command call failure."
@@ -738,11 +681,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
             self.logger.debug("old_returns: %s", old_returns)
 
             for new_return in new_returns:
-                found_old_returns = [
-                    old_return
-                    for old_return in old_returns
-                    if old_return["type"] == new_return["type"]
-                ]
+                found_old_returns = [old_return for old_return in old_returns if old_return["type"] == new_return["type"]]
                 self.logger.debug(" -> found old returns: %s", found_old_returns)
                 for found_old_return in found_old_returns:
                     if new_return["formats"] != found_old_return["formats"]:
@@ -752,11 +691,7 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
 
             if len(old_returns) > len(new_returns):
                 for old_return in old_returns:
-                    found_new_returns = [
-                        new_return
-                        for new_return in new_returns
-                        if new_return["type"] == old_return["type"]
-                    ]
+                    found_new_returns = [new_return for new_return in new_returns if new_return["type"] == old_return["type"]]
                     self.logger.debug(" -> found new returns: %s", found_new_returns)
                     if len(found_new_returns) == 0:
                         warnings.append(

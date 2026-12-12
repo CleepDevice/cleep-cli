@@ -5,9 +5,9 @@ import os
 import shutil
 import tempfile
 import time
+from unittest.mock import Mock, patch
 
 import pytest
-from unittest.mock import Mock, patch
 from watchdog.events import (
     DirCreatedEvent,
     FileDeletedEvent,
@@ -36,10 +36,11 @@ def test_skips_module_git_and_watches_content_dirs():
         os.makedirs(os.path.join(modules, "audio", "frontend"))
         os.makedirs(os.path.join(modules, "audio", "tests"))
 
-        with patch.object(config, "CORE_SRC", core), patch.object(
-            config, "HTML_SRC", html
-        ), patch.object(config, "BIN_SRC", bin_dir), patch.object(
-            config, "MODULES_SRC", modules
+        with (
+            patch.object(config, "CORE_SRC", core),
+            patch.object(config, "HTML_SRC", html),
+            patch.object(config, "BIN_SRC", bin_dir),
+            patch.object(config, "MODULES_SRC", modules),
         ):
             roots = list(iter_watch_roots())
     finally:
@@ -76,9 +77,7 @@ def handler():
 
 def test_git_file_is_ignored(handler):
     h, executor = handler
-    path = os.path.join(
-        config.MODULES_SRC, "cleepbus.tangb", ".git", "objects", "ab", "deadbeef"
-    )
+    path = os.path.join(config.MODULES_SRC, "cleepbus.tangb", ".git", "objects", "ab", "deadbeef")
     h.on_any_event(FileModifiedEvent(path))
     executor.note_change.assert_not_called()
 
@@ -94,9 +93,7 @@ def test_core_file_is_queued(handler):
     h, executor = handler
     path = os.path.join(config.CORE_SRC, "rpcserver.py")
     h.on_any_event(FileModifiedEvent(path))
-    executor.note_change.assert_called_once_with(
-        core=True, frontend=False, backend=True
-    )
+    executor.note_change.assert_called_once_with(core=True, frontend=False, backend=True)
 
 
 def test_atomic_save_move_is_queued(handler):
@@ -104,54 +101,42 @@ def test_atomic_save_move_is_queued(handler):
     src = os.path.join(config.CORE_SRC, ".rpcserver.py.tmp")
     dest = os.path.join(config.CORE_SRC, "rpcserver.py")
     h.on_any_event(FileMovedEvent(src, dest))
-    executor.note_change.assert_called_once_with(
-        core=True, frontend=False, backend=True
-    )
+    executor.note_change.assert_called_once_with(core=True, frontend=False, backend=True)
 
 
 def test_module_file_delete_is_queued(handler):
     h, executor = handler
     path = os.path.join(config.MODULES_SRC, "audio", "backend", "audio.py")
     h.on_any_event(FileDeletedEvent(path))
-    executor.note_change.assert_called_once_with(
-        module="audio", frontend=False, backend=True
-    )
+    executor.note_change.assert_called_once_with(module="audio", frontend=False, backend=True)
 
 
 def test_module_scripts_do_not_restart_backend(handler):
     h, executor = handler
     path = os.path.join(config.MODULES_SRC, "audio", "scripts", "postinst.sh")
     h.on_any_event(FileModifiedEvent(path))
-    executor.note_change.assert_called_once_with(
-        module="audio", frontend=False, backend=False
-    )
+    executor.note_change.assert_called_once_with(module="audio", frontend=False, backend=False)
 
 
 def test_module_asset_do_not_restart_backend(handler):
     h, executor = handler
     path = os.path.join(config.MODULES_SRC, "audio", "asset", "connected.wav")
     h.on_any_event(FileModifiedEvent(path))
-    executor.note_change.assert_called_once_with(
-        module="audio", frontend=False, backend=False
-    )
+    executor.note_change.assert_called_once_with(module="audio", frontend=False, backend=False)
 
 
 def test_module_bin_restarts_backend(handler):
     h, executor = handler
     path = os.path.join(config.MODULES_SRC, "ngrok", "bin", "ngrok")
     h.on_any_event(FileModifiedEvent(path))
-    executor.note_change.assert_called_once_with(
-        module="ngrok", frontend=False, backend=True
-    )
+    executor.note_change.assert_called_once_with(module="ngrok", frontend=False, backend=True)
 
 
 def test_module_frontend_is_queued(handler):
     h, executor = handler
     path = os.path.join(config.MODULES_SRC, "audio", "frontend", "desc.json")
     h.on_any_event(FileModifiedEvent(path))
-    executor.note_change.assert_called_once_with(
-        module="audio", frontend=True, backend=False
-    )
+    executor.note_change.assert_called_once_with(module="audio", frontend=True, backend=False)
 
 
 def test_module_changelog_is_ignored(handler):
@@ -183,10 +168,11 @@ def test_schedule_all_is_idempotent(handler):
         os.makedirs(bin_dir)
         os.makedirs(os.path.join(modules, "audio", "backend"))
         h.observer = Mock()
-        with patch.object(config, "CORE_SRC", core), patch.object(
-            config, "HTML_SRC", html
-        ), patch.object(config, "BIN_SRC", bin_dir), patch.object(
-            config, "MODULES_SRC", modules
+        with (
+            patch.object(config, "CORE_SRC", core),
+            patch.object(config, "HTML_SRC", html),
+            patch.object(config, "BIN_SRC", bin_dir),
+            patch.object(config, "MODULES_SRC", modules),
         ):
             h.schedule_all()
             first = h.observer.schedule.call_count
@@ -207,9 +193,7 @@ def test_created_module_backend_is_scheduled(handler):
     args, kwargs = h.observer.schedule.call_args
     assert os.path.abspath(args[1]) == os.path.abspath(path)
     assert kwargs.get("recursive", args[2] if len(args) > 2 else False) is True
-    executor.note_change.assert_called_once_with(
-        module="audio", frontend=False, backend=True
-    )
+    executor.note_change.assert_called_once_with(module="audio", frontend=False, backend=True)
 
 
 def test_created_core_directory_is_queued(handler):
@@ -218,9 +202,7 @@ def test_created_core_directory_is_queued(handler):
     path = os.path.join(config.CORE_SRC, "libs", "newpkg")
     h.on_any_event(DirCreatedEvent(path))
     h.observer.schedule.assert_not_called()
-    executor.note_change.assert_called_once_with(
-        core=True, frontend=False, backend=True
-    )
+    executor.note_change.assert_called_once_with(core=True, frontend=False, backend=True)
 
 
 def _make_executor():
@@ -348,10 +330,11 @@ def test_module_git_objects_are_not_watched():
             seen.append(getattr(event, "src_path", "") or "")
 
         h.on_any_event = record
-        with patch.object(config, "CORE_SRC", os.path.join(repo, "cleep")), patch.object(
-            config, "HTML_SRC", os.path.join(repo, "html")
-        ), patch.object(config, "BIN_SRC", os.path.join(repo, "bin")), patch.object(
-            config, "MODULES_SRC", modules
+        with (
+            patch.object(config, "CORE_SRC", os.path.join(repo, "cleep")),
+            patch.object(config, "HTML_SRC", os.path.join(repo, "html")),
+            patch.object(config, "BIN_SRC", os.path.join(repo, "bin")),
+            patch.object(config, "MODULES_SRC", modules),
         ):
             h.schedule_all()
         observer.start()

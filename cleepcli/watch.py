@@ -1,21 +1,23 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import re
-import os
-import time
 import logging
-from threading import Thread, Lock
-from . import config
-from watchdog.observers import Observer
+import os
+import re
+import time
+from threading import Lock, Thread
+
+import watchdog.events as events
 from watchdog.events import (
-    FileSystemEventHandler,
     EVENT_TYPE_CREATED,
     EVENT_TYPE_DELETED,
     EVENT_TYPE_MODIFIED,
     EVENT_TYPE_MOVED,
+    FileSystemEventHandler,
 )
-import watchdog.events as events
+from watchdog.observers import Observer
+
+from . import config
 from .cleepapi import CleepApi
 from .file import File
 from .watchsvc import WATCH_SERVICE, consume_skip_catchup_once
@@ -343,7 +345,7 @@ class CleepHandler(FileSystemEventHandler):
         prefix = config.MODULES_SRC.rstrip(os.sep) + os.sep
         if not path or not path.startswith(prefix):
             return None
-        name = path[len(prefix):].split(os.sep, 1)[0]
+        name = path[len(prefix) :].split(os.sep, 1)[0]
         if not name or name in self.REJECTED_DIRS:
             return None
         return name
@@ -433,9 +435,7 @@ class CleepHandler(FileSystemEventHandler):
         Returns:
             module name (string) or None if nothing found
         """
-        pattern = r"^%s/(.*?)/(?:frontend|backend|scripts|asset|bin|firmwares)(?:/.*)?$" % (
-            re.escape(config.MODULES_SRC)
-        )
+        pattern = r"^%s/(.*?)/(?:frontend|backend|scripts|asset|bin|firmwares)(?:/.*)?$" % (re.escape(config.MODULES_SRC))
         # self.logger.debug('Module pattern: %s' % pattern)
 
         path = self._event_path(event)
@@ -520,14 +520,10 @@ class CleepHandler(FileSystemEventHandler):
         backend = not frontend and not no_restart
         if module:
             self.logger.debug('  Change on module "%s"' % module)
-            self.actions_executor.note_change(
-                module=module, frontend=frontend, backend=backend
-            )
+            self.actions_executor.note_change(module=module, frontend=frontend, backend=backend)
         elif core:
             self.logger.debug("  Change on core")
-            self.actions_executor.note_change(
-                core=True, frontend=frontend, backend=backend
-            )
+            self.actions_executor.note_change(core=True, frontend=frontend, backend=backend)
         else:
             self.logger.debug("  Dropped due to useless change")
 
@@ -546,9 +542,11 @@ class CleepHandler(FileSystemEventHandler):
                     return
                 if self.__change_on_module(event):
                     self._queue_change(event)
-                elif _is_under(created, config.CORE_SRC) or _is_under(
-                    created, config.HTML_SRC
-                ) or _is_under(created, config.BIN_SRC):
+                elif (
+                    _is_under(created, config.CORE_SRC)
+                    or _is_under(created, config.HTML_SRC)
+                    or _is_under(created, config.BIN_SRC)
+                ):
                     frontend = self.__change_on_frontend(event)
                     self.actions_executor.note_change(
                         core=True,
@@ -590,16 +588,12 @@ class CleepWatchdog:
         path = "%s/" % config.REPO_DIR
 
         if not os.path.exists(path):
-            self.logger.error(
-                'Please get Cleep sources using "cleep-cli getcore" command'
-            )
+            self.logger.error('Please get Cleep sources using "cleep-cli getcore" command')
             return False
 
         # One-shot flag from ``watchsvc start --skip-catchup`` (create-app resume).
         if consume_skip_catchup_once():
-            self.logger.info(
-                "Skipping catch-up sync (one-shot flag from watchsvc start)"
-            )
+            self.logger.info("Skipping catch-up sync (one-shot flag from watchsvc start)")
             self.catch_up = False
 
         # Catch-up before inotify: Desktop (or editors) may have written while
@@ -608,8 +602,7 @@ class CleepWatchdog:
             self.logger.info("Catch-up sync before watching...")
             if not File().sync_all():
                 self.logger.error(
-                    "Catch-up sync failed; fix errors then retry "
-                    "(cleep-cli syncall / systemctl restart %s)",
+                    "Catch-up sync failed; fix errors then retry " "(cleep-cli syncall / systemctl restart %s)",
                     WATCH_SERVICE,
                 )
                 return False
@@ -617,10 +610,7 @@ class CleepWatchdog:
             # would leave Python commands/events stale in the running process.
             self.actions_executor.cleep.ensure_frontend_nocache()
             if not self.actions_executor.cleep.restart_backend():
-                self.logger.error(
-                    "Catch-up synced files but failed to restart Cleep; "
-                    "run: systemctl restart cleep"
-                )
+                self.logger.error("Catch-up synced files but failed to restart Cleep; " "run: systemctl restart cleep")
                 return False
 
         self.actions_executor.start()
@@ -632,30 +622,23 @@ class CleepWatchdog:
             event_handler.schedule_all()
         except OSError as error:
             self.logger.error(
-                "Unable to start filesystem watches (%s). "
-                "Check fs.inotify.max_user_instances / max_user_watches",
+                "Unable to start filesystem watches (%s). " "Check fs.inotify.max_user_instances / max_user_watches",
                 error,
             )
             self.actions_executor.stop()
             return False
 
         if not event_handler._watched:
-            self.logger.error(
-                'Please get Cleep sources using "cleep-cli getcore" command'
-            )
+            self.logger.error('Please get Cleep sources using "cleep-cli getcore" command')
             self.actions_executor.stop()
             return False
 
-        self.logger.info(
-            'Cleep watchdog is running on "%s" (%d watches, CTRL-C to stop)'
-            % (path, len(event_handler._watched))
-        )
+        self.logger.info('Cleep watchdog is running on "%s" (%d watches, CTRL-C to stop)' % (path, len(event_handler._watched)))
         try:
             observer.start()
         except OSError as error:
             self.logger.error(
-                "Unable to start filesystem watches (%s). "
-                "Check fs.inotify.max_user_instances / max_user_watches",
+                "Unable to start filesystem watches (%s). " "Check fs.inotify.max_user_instances / max_user_watches",
                 error,
             )
             self.actions_executor.stop()

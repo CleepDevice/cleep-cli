@@ -8,7 +8,6 @@ import tempfile
 import unittest
 from unittest import mock
 
-
 # docs.py pulls optional/heavy deps at import — stub for unit tests.
 sys.modules.setdefault("github", mock.MagicMock())
 sys.modules.setdefault("github.GithubException", mock.MagicMock())
@@ -35,9 +34,7 @@ class TestLoadDocFile(unittest.TestCase):
     def test_leading_log_noise(self):
         path = self._write(
             "Generating developer documentation\n"
-            "Using Cleep RPC https://127.0.0.1:443\n"
-            + json.dumps({"build_application": {}})
-            + "\n"
+            "Using Cleep RPC https://127.0.0.1:443\n" + json.dumps({"build_application": {}}) + "\n"
         )
         data = self.docs._Docs__load_doc_file(path)
         self.assertIn("build_application", data)

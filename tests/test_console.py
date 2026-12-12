@@ -4,7 +4,7 @@
 import logging
 import time
 
-from cleepcli.console import Console, EndlessConsole, ON_POSIX
+from cleepcli.console import ON_POSIX, Console, EndlessConsole
 
 # Console uses logging.TRACE, installed by bin/cleep-cli at runtime
 if not hasattr(logging, "TRACE"):

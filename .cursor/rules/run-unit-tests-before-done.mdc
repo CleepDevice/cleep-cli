@@ -1,0 +1,17 @@
+---
+description: Always run cleep-cli unit tests before finishing a change
+alwaysApply: true
+---
+
+# Run unit tests before finishing
+
+Before you treat a cleep-cli change as done (and before asking the user to publish/commit):
+
+1. Run the relevant unit tests from the repo root, e.g.  
+   `python -m pytest tests/ -q --tb=short`  
+   or a focused subset that covers the files you touched (must include any new tests you added).
+2. If tests fail, fix them in the same change — do not leave failing tests or “publish first, fix later”.
+3. For CLI stdout/JSON / developer-facing commands, also keep `tests/test_cli_json_stdout.py` green.
+4. Mention in the wrap-up that tests were run and passed (or what failed and was fixed).
+
+Do not skip this because the change “looks small” or is “config only” when Python under `cleepcli/`, `bin/`, or `tests/` was edited.

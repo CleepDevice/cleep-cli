@@ -1,14 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-from .console import AdvancedConsole, Console
+import importlib
 import logging
+import os
+import sys
+
 from . import config
 from . import tools as Tools
-from .cleepapi import CleepApi, CLEEP_BOOT_TIMEOUT
-import importlib
+from .cleepapi import CLEEP_BOOT_TIMEOUT, CleepApi
+from .console import AdvancedConsole, Console
 
 try:
     from cleep.common import CATEGORIES
@@ -25,11 +26,11 @@ except Exception:
     RASPBERRY_PI_REVISIONS = {}
     build_board_requires = None
     APP_BOARD_REQUIRES_CHECK_DISABLED = True
-import re
-import inspect
-import glob
 import copy
+import glob
+import inspect
 import json
+import re
 import time
 
 
@@ -324,25 +325,18 @@ overgeneral-exceptions=Exception
             module_ = importlib.import_module("cleep.modules.%s" % (module_name))
             app_filename = getattr(module_, "APP_FILENAME", module_name)
             del module_
-            module_ = importlib.import_module(
-                "cleep.modules.%s.%s" % (module_name, app_filename)
-            )
+            module_ = importlib.import_module("cleep.modules.%s.%s" % (module_name, app_filename))
             class_name = next(
                 (item for item in dir(module_) if item.lower() == app_filename.lower()),
                 None,
             )
             class_ = getattr(module_, class_name or "", None)
         except Exception as e:
-            self.logger.exception(
-                'Unable to load application "%s". Please check your code' % module_name
-            )
-            raise Exception(
-                'Unable to load application "%s". Please check your code' % module_name
-            ) from e
+            self.logger.exception('Unable to load application "%s". Please check your code' % module_name)
+            raise Exception('Unable to load application "%s". Please check your code' % module_name) from e
         if not class_:
             raise Exception(
-                'Main class was not found for app "%s". Application class must have the same name than app name'
-                % module_name
+                'Main class was not found for app "%s". Application class must have the same name than app name' % module_name
             )
 
         # build metadata and list of files
@@ -391,19 +385,13 @@ overgeneral-exceptions=Exception
         self.logger.debug("All files: %s" % all_files)
 
         # analyse files
-        events = self.__get_files_for_kind(
-            all_files["files"], {"endswith": "event", "class": "Event"}
-        )
+        events = self.__get_files_for_kind(all_files["files"], {"endswith": "event", "class": "Event"})
         errors += events["errors"]
         warnings += events["warnings"]
-        drivers = self.__get_files_for_kind(
-            all_files["files"], {"endswith": "driver", "class": "Driver"}
-        )
+        drivers = self.__get_files_for_kind(all_files["files"], {"endswith": "driver", "class": "Driver"})
         errors += drivers["errors"]
         warnings += drivers["warnings"]
-        formatters = self.__get_files_for_kind(
-            all_files["files"], {"endswith": "formatter", "class": "ProfileFormatter"}
-        )
+        formatters = self.__get_files_for_kind(all_files["files"], {"endswith": "formatter", "class": "ProfileFormatter"})
         errors += formatters["errors"]
         warnings += formatters["warnings"]
 
@@ -421,9 +409,7 @@ overgeneral-exceptions=Exception
         # check __init__.py
         initpy_fullpaths = [a_file["fullpath"] for a_file in all_files["initpy"]]
         if not self.__has_init_py(initpy_fullpaths, all_files["folders"]):
-            errors.append(
-                "Some __init__.py files are missing in root folder or sub folders"
-            )
+            errors.append("Some __init__.py files are missing in root folder or sub folders")
 
         return {
             "errors": errors,
@@ -446,9 +432,7 @@ overgeneral-exceptions=Exception
         Returns:
             bool: True if all __init__.py exists
         """
-        return all(
-            [os.path.join(folder, "__init__.py") in initpy for folder in folders]
-        )
+        return all([os.path.join(folder, "__init__.py") in initpy for folder in folders])
 
     def __get_files_for_kind(self, all_files, kind):
         """
@@ -477,33 +461,23 @@ overgeneral-exceptions=Exception
             try:
                 mod_name = a_file["filename"].replace(".py", "")
                 parts = Tools.full_split_path(a_file["fullpath"])
-                mod_ = importlib.import_module(
-                    "cleep.modules.%s.%s" % (parts[-2], mod_name)
-                )
+                mod_ = importlib.import_module("cleep.modules.%s.%s" % (parts[-2], mod_name))
             except Exception as e:
                 self.logger.exception('Error loading file "%s"' % a_file["fullpath"])
-                out["errors"].append(
-                    'Error loading file "%s". Please check file [%s]'
-                    % (a_file["fullpath"], str(e))
-                )
+                out["errors"].append('Error loading file "%s". Please check file [%s]' % (a_file["fullpath"], str(e)))
                 continue
 
             # check class name
-            class_name = next(
-                (item for item in dir(mod_) if item.lower() == mod_name.lower()), None
-            )
+            class_name = next((item for item in dir(mod_) if item.lower() == mod_name.lower()), None)
             if not class_name:
                 out["errors"].append(
-                    'Error loading file "%s": class name should have the same name than filename'
-                    % a_file["fullpath"]
+                    'Error loading file "%s": class name should have the same name than filename' % a_file["fullpath"]
                 )
                 continue
             class_ = getattr(mod_, class_name)
 
             # check base class
-            if not any(
-                [True for c in inspect.getmro(class_) if c.__name__ == kind["class"]]
-            ):
+            if not any([True for c in inspect.getmro(class_) if c.__name__ == kind["class"]]):
                 out["errors"].append(
                     'Error loading file "%s": class "%s" should inherit from "%s" due to its name. Please fix it'
                     % (
@@ -685,9 +659,7 @@ overgeneral-exceptions=Exception
 
         """
         # check None
-        if (
-            "none" not in constant or ("none" in constant and not constant["none"])
-        ) and constant["value"] is None:
+        if ("none" not in constant or ("none" in constant and not constant["none"])) and constant["value"] is None:
             return 'Constant "%s" is missing' % constant["name"]
 
         # check value
@@ -758,16 +730,11 @@ overgeneral-exceptions=Exception
 
         # MODULE_AUTHOR
         author = getattr(class_, "MODULE_AUTHOR", None)
-        msg = self.__check_constant(
-            {"name": "MODULE_AUTHOR", "type": str, "value": author}
-        )
+        msg = self.__check_constant({"name": "MODULE_AUTHOR", "type": str, "value": author})
         if msg:
             out["errors"].append(msg)
         if module_author and author and module_author.lower() != author.lower():
-            out["errors"].append(
-                "Application author must be the same than repository: %s != %s"
-                % (author, module_author)
-            )
+            out["errors"].append("Application author must be the same than repository: %s != %s" % (author, module_author))
 
         # MODULE_DESCRIPTION
         msg = self.__check_constant(
@@ -805,9 +772,7 @@ overgeneral-exceptions=Exception
             if msg:
                 out["errors"].append(msg)
         else:
-            logging.warn(
-                "Cleep module is not installed. Cleep application CATEGORIES validation is disabled"
-            )
+            logging.warn("Cleep module is not installed. Cleep application CATEGORIES validation is disabled")
 
         # MODULE_DEPS
         msg = self.__check_constant(
@@ -952,20 +917,13 @@ overgeneral-exceptions=Exception
             out["errors"].append(msg)
 
         if board_include and board_exclude:
-            out["errors"].append(
-                "MODULE_BOARD_INCLUDE and MODULE_BOARD_EXCLUDE are mutually exclusive"
-            )
+            out["errors"].append("MODULE_BOARD_INCLUDE and MODULE_BOARD_EXCLUDE are mutually exclusive")
         elif APP_BOARD_REQUIRES_CHECK_DISABLED:
             if board_include or board_exclude:
-                logging.warn(
-                    "Cleep module is not installed. Raspberry Pi board_requires "
-                    "validation is disabled"
-                )
+                logging.warn("Cleep module is not installed. Raspberry Pi board_requires " "validation is disabled")
         else:
             try:
-                out["board_requires"] = build_board_requires(
-                    include=board_include, exclude=board_exclude
-                )
+                out["board_requires"] = build_board_requires(include=board_include, exclude=board_exclude)
             except ValueError as error:
                 out["errors"].append(str(error))
 
@@ -1011,9 +969,7 @@ overgeneral-exceptions=Exception
         desc_json_info = self.__get_desc_json(all_files)
         self.logger.debug("desc_json_info: %s" % desc_json_info)
         if not desc_json_info:
-            out["errors"].append(
-                "desc.json file is missing. Please add it following Cleep recommandation"
-            )
+            out["errors"].append("desc.json file is missing. Please add it following Cleep recommandation")
         else:
             desc_json = self.__check_desc_json(desc_json_info)
             self.logger.debug("desc_json: %s" % desc_json)
@@ -1057,13 +1013,9 @@ overgeneral-exceptions=Exception
 
         # get images
         image_files = [
-            a_file
-            for a_file in all_files["files"]
-            if a_file["extension"] in (".jpg", ".jpeg", ".gif", ".png", ".webp")
+            a_file for a_file in all_files["files"] if a_file["extension"] in (".jpg", ".jpeg", ".gif", ".png", ".webp")
         ]
-        html_files = [
-            a_file for a_file in all_files["files"] if a_file["extension"] == ".html"
-        ]
+        html_files = [a_file for a_file in all_files["files"] if a_file["extension"] == ".html"]
         logging.debug("Image files %s" % image_files)
         logging.debug("Html files %s" % html_files)
 
@@ -1078,10 +1030,7 @@ overgeneral-exceptions=Exception
 
         # check directive usage for found images
         for image_file in image_files:
-            pattern = (
-                r"(?:cl-img-src|cl-app-img)\s*=\s*[\"']\s*%s\s*[\"']"
-                % image_file["path"].replace(module_name + "/", "")
-            )
+            pattern = r"(?:cl-img-src|cl-app-img)\s*=\s*[\"']\s*%s\s*[\"']" % image_file["path"].replace(module_name + "/", "")
             self.logger.debug("cl-img-src|cl-app-img pattern: %s" % pattern)
             found = False
             for cached in cacheds:
@@ -1135,80 +1084,38 @@ overgeneral-exceptions=Exception
         if "global" in content:
             global_files += content["global"]["js"] if "js" in content["global"] else []
             js_files += content["global"]["js"] if "js" in content["global"] else []
-            global_files += (
-                content["global"]["html"] if "html" in content["global"] else []
-            )
-            html_files += (
-                content["global"]["html"] if "html" in content["global"] else []
-            )
-            global_files += (
-                content["global"]["css"] if "css" in content["global"] else []
-            )
+            global_files += content["global"]["html"] if "html" in content["global"] else []
+            html_files += content["global"]["html"] if "html" in content["global"] else []
+            global_files += content["global"]["css"] if "css" in content["global"] else []
             css_files += content["global"]["css"] if "css" in content["global"] else []
         if "config" in content:
             config_files += content["config"]["js"] if "js" in content["config"] else []
             js_files += content["config"]["js"] if "js" in content["config"] else []
-            config_files += (
-                content["config"]["html"] if "html" in content["config"] else []
-            )
-            html_files += (
-                content["config"]["html"] if "html" in content["config"] else []
-            )
-            config_files += (
-                content["config"]["css"] if "css" in content["config"] else []
-            )
+            config_files += content["config"]["html"] if "html" in content["config"] else []
+            html_files += content["config"]["html"] if "html" in content["config"] else []
+            config_files += content["config"]["css"] if "css" in content["config"] else []
             css_files += content["config"]["css"] if "css" in content["config"] else []
         if "pages" in content:
             for page in content["pages"]:
-                pages_files += (
-                    content["pages"][page]["js"]
-                    if "js" in content["pages"][page]
-                    else []
-                )
-                js_files += (
-                    content["pages"][page]["js"]
-                    if "js" in content["pages"][page]
-                    else []
-                )
-                pages_files += (
-                    content["pages"][page]["html"]
-                    if "html" in content["pages"][page]
-                    else []
-                )
-                html_files += (
-                    content["pages"][page]["html"]
-                    if "html" in content["pages"][page]
-                    else []
-                )
-                pages_files += (
-                    content["pages"][page]["css"]
-                    if "css" in content["pages"][page]
-                    else []
-                )
-                css_files += (
-                    content["pages"][page]["css"]
-                    if "css" in content["pages"][page]
-                    else []
-                )
+                pages_files += content["pages"][page]["js"] if "js" in content["pages"][page] else []
+                js_files += content["pages"][page]["js"] if "js" in content["pages"][page] else []
+                pages_files += content["pages"][page]["html"] if "html" in content["pages"][page] else []
+                html_files += content["pages"][page]["html"] if "html" in content["pages"][page] else []
+                pages_files += content["pages"][page]["css"] if "css" in content["pages"][page] else []
+                css_files += content["pages"][page]["css"] if "css" in content["pages"][page] else []
         if "res" in content:
             res_files += content["res"]
 
         # check files place
         for a_file in js_files:
             if os.path.splitext(a_file)[1] != ".js":
-                out["warnings"].append(
-                    'File "%s" should not be in "js" section. Please fix it' % a_file
-                )
+                out["warnings"].append('File "%s" should not be in "js" section. Please fix it' % a_file)
         for a_file in html_files:
             if os.path.splitext(a_file)[1] not in (".html", ".htm"):
-                out["warnings"].append(
-                    'File "%s" should not be in "html" section. Please fix it' % a_file
-                )
+                out["warnings"].append('File "%s" should not be in "html" section. Please fix it' % a_file)
         for a_file in css_files:
             if os.path.splitext(a_file)[1] != ".css":
-                out["warnings"].append(
-                    'File "%s" should not be in "css" section. Please fix it' % a_file
-                )
+                out["warnings"].append('File "%s" should not be in "css" section. Please fix it' % a_file)
         for a_file in res_files:
             if os.path.splitext(a_file)[1] not in (
                 ".png",
@@ -1217,15 +1124,10 @@ overgeneral-exceptions=Exception
                 ".gif",
                 ".webp",
             ):
-                out["warnings"].append(
-                    'File "%s" seems not to have a supported image format. Please convert it'
-                    % a_file
-                )
+                out["warnings"].append('File "%s" seems not to have a supported image format. Please convert it' % a_file)
 
         # check images
-        warnings, found_images = self.__check_modimgsrc_directive(
-            module_name, js_files, all_files
-        )
+        warnings, found_images = self.__check_modimgsrc_directive(module_name, js_files, all_files)
         out["warnings"] += warnings
 
         # give flags to files
@@ -1247,26 +1149,16 @@ overgeneral-exceptions=Exception
                 a_file["usage"] = "UNUSED"
 
         # search for missing files
-        paths = [
-            item["path"].replace(module_name + "/", "") for item in all_files["files"]
-        ]
+        paths = [item["path"].replace(module_name + "/", "") for item in all_files["files"]]
         self.logger.debug("paths: %s" % paths)
         for a_file in global_files:
-            a_file not in paths and out["errors"].append(
-                'File "%s" specified in desc.json "global" section is missing' % a_file
-            )
+            a_file not in paths and out["errors"].append('File "%s" specified in desc.json "global" section is missing' % a_file)
         for a_file in config_files:
-            a_file not in paths and out["errors"].append(
-                'File "%s" specified in desc.json "config" section is missing' % a_file
-            )
+            a_file not in paths and out["errors"].append('File "%s" specified in desc.json "config" section is missing' % a_file)
         for a_file in res_files:
-            a_file not in paths and out["errors"].append(
-                'File "%s" specified in desc.json "res" section is missing' % a_file
-            )
+            a_file not in paths and out["errors"].append('File "%s" specified in desc.json "res" section is missing' % a_file)
         for a_file in pages_files:
-            a_file not in paths and out["errors"].append(
-                'File "%s" specified in desc.json "pages" section is missing' % a_file
-            )
+            a_file not in paths and out["errors"].append('File "%s" specified in desc.json "pages" section is missing' % a_file)
 
         return out
 
@@ -1299,48 +1191,29 @@ overgeneral-exceptions=Exception
         except:
             if self.logger.getEffectiveLevel() == logging.DEBUG:
                 self.logger.exception("Error loading desc.json:")
-            out["errors"].append(
-                'Error loading "%s". Please check file content.'
-                % desc_json_info["fullpath"]
-            )
+            out["errors"].append('Error loading "%s". Please check file content.' % desc_json_info["fullpath"])
             return out
 
         # check content
-        if not all(
-            [key in list(content.keys()) for key in ("config", "global", "icon")]
-        ):
-            out["errors"].append(
-                "Invalid desc.json content. At least one mandatory key is missing"
-            )
+        if not all([key in list(content.keys()) for key in ("config", "global", "icon")]):
+            out["errors"].append("Invalid desc.json content. At least one mandatory key is missing")
 
         # check global section
         if "global" in content:
-            if "js" in content["global"] and not isinstance(
-                content["global"]["js"], list
-            ):
+            if "js" in content["global"] and not isinstance(content["global"]["js"], list):
                 out["errors"].append("Invalid global.js section: it must be an array")
-            if "html" in content["global"] and not isinstance(
-                content["global"]["html"], list
-            ):
+            if "html" in content["global"] and not isinstance(content["global"]["html"], list):
                 out["errors"].append("Invalid global.html section: it must be an array")
-            if "css" in content["global"] and not isinstance(
-                content["global"]["css"], list
-            ):
+            if "css" in content["global"] and not isinstance(content["global"]["css"], list):
                 out["errors"].append("Invalid global.css section: it must be an array")
 
         # check config section
         if "config" in content:
-            if "js" in content["config"] and not isinstance(
-                content["config"]["js"], list
-            ):
+            if "js" in content["config"] and not isinstance(content["config"]["js"], list):
                 out["errors"].append("Invalid config.js section: it must be an array")
-            if "html" in content["config"] and not isinstance(
-                content["config"]["html"], list
-            ):
+            if "html" in content["config"] and not isinstance(content["config"]["html"], list):
                 out["errors"].append("Invalid config.html section: it must be an array")
-            if "css" in content["config"] and not isinstance(
-                content["config"]["css"], list
-            ):
+            if "css" in content["config"] and not isinstance(content["config"]["css"], list):
                 out["errors"].append("Invalid config.css section: it must be an array")
 
         # check res section
@@ -1350,24 +1223,12 @@ overgeneral-exceptions=Exception
         # check pages section
         if "pages" in content:
             for page in content["pages"]:
-                if "js" in content["pages"][page] and not isinstance(
-                    content["pages"][page]["js"], list
-                ):
-                    out["errors"].append(
-                        "Invalid pages.%s.js section: it must be an array" % page
-                    )
-                if "html" in content["pages"][page] and not isinstance(
-                    content["pages"][page]["html"], list
-                ):
-                    out["errors"].append(
-                        "Invalid pages.%s.html section: it must be an array" % page
-                    )
-                if "css" in content["pages"][page] and not isinstance(
-                    content["pages"][page]["css"], list
-                ):
-                    out["errors"].append(
-                        "Invalid pages.%s.css section: it must be an array" % page
-                    )
+                if "js" in content["pages"][page] and not isinstance(content["pages"][page]["js"], list):
+                    out["errors"].append("Invalid pages.%s.js section: it must be an array" % page)
+                if "html" in content["pages"][page] and not isinstance(content["pages"][page]["html"], list):
+                    out["errors"].append("Invalid pages.%s.html section: it must be an array" % page)
+                if "css" in content["pages"][page] and not isinstance(content["pages"][page]["css"], list):
+                    out["errors"].append("Invalid pages.%s.css section: it must be an array" % page)
 
         return out
 
@@ -1383,11 +1244,7 @@ overgeneral-exceptions=Exception
         """
         self.logger.debug("all_files: %s" % all_files["files"])
         return next(
-            (
-                a_file
-                for a_file in all_files["files"]
-                if a_file["filename"] == "desc.json"
-            ),
+            (a_file for a_file in all_files["files"] if a_file["filename"] == "desc.json"),
             None,
         )
 
@@ -1430,11 +1287,7 @@ overgeneral-exceptions=Exception
         for fullpath in fullpaths:
             # drop some files
             filename = os.path.split(fullpath)[1]
-            if (
-                filename.startswith(".")
-                or filename.startswith("~")
-                or filename.endswith(".tmp")
-            ):
+            if filename.startswith(".") or filename.startswith("~") or filename.endswith(".tmp"):
                 continue
 
             # drop directories
@@ -1583,8 +1436,7 @@ overgeneral-exceptions=Exception
             )
         except ImportError:
             out["errors"].append(
-                "Unable to import cleep.libs.internals.firmware_manifest "
-                "(is Cleep core available on PYTHONPATH?)"
+                "Unable to import cleep.libs.internals.firmware_manifest " "(is Cleep core available on PYTHONPATH?)"
             )
             return out
 
@@ -1611,9 +1463,7 @@ overgeneral-exceptions=Exception
                     {
                         "fullpath": fullpath,
                         "filename": os.path.basename(fullpath),
-                        "path": os.path.join(
-                            "firmwares", os.path.basename(fullpath)
-                        ),
+                        "path": os.path.join("firmwares", os.path.basename(fullpath)),
                     }
                 )
         return out
@@ -1657,11 +1507,7 @@ overgeneral-exceptions=Exception
             # drop some files
             filename = os.path.split(fullpath)[1]
             ext = (os.path.splitext(fullpath)[1],)
-            if (
-                filename.startswith(".")
-                or filename.startswith("~")
-                or filename.endswith(".tmp")
-            ):
+            if filename.startswith(".") or filename.startswith("~") or filename.endswith(".tmp"):
                 continue
             if "__pycache__" in fullpath:
                 continue
@@ -1678,13 +1524,9 @@ overgeneral-exceptions=Exception
         # check mandatory files
         filenames = [item["filename"] for item in out["files"]]
         if "__init__.py" not in filenames:
-            out["errors"].append(
-                'Mandatory "__init__.py" file is missing in tests folder. Please add it'
-            )
+            out["errors"].append('Mandatory "__init__.py" file is missing in tests folder. Please add it')
         if "test_%s.py" % module_name not in filenames:
-            out["errors"].append(
-                'Tests file "test_%s.py" must exists in tests folder' % module_name
-            )
+            out["errors"].append('Tests file "test_%s.py" must exists in tests folder' % module_name)
 
         return out
 
@@ -1903,8 +1745,6 @@ overgeneral-exceptions=Exception
 
         except Exception:
             output["error"] = True
-            output["message"] = (
-                "Cleep api call failed. Unable to get application documentation"
-            )
+            output["message"] = "Cleep api call failed. Unable to get application documentation"
 
         return output

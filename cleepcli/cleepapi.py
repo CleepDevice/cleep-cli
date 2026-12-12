@@ -1,27 +1,29 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
+import json
 import logging
+import os
 import subprocess
+import sys
 import time
+import urllib.parse
+
+import requests
+
 from . import config
 from .console import Console
-import requests
-import json
-import urllib.parse
 
 requests.packages.urllib3.disable_warnings()
 
 # Cleep 0.1+ serves HTTPS by default; older versions listen on HTTP only.
 DEFAULT_RPC_URLS = (
-    'https://127.0.0.1:443',
-    'http://127.0.0.1:80',
+    "https://127.0.0.1:443",
+    "http://127.0.0.1:80",
 )
 # Local commands (frontend restart, docs, CI) use this socket so they
 # stay available when TCP requires the Cleep password.
-LOCAL_SOCKET_PATH = '/run/cleep/rpc.sock'
+LOCAL_SOCKET_PATH = "/run/cleep/rpc.sock"
 
 # Default budgets for RPC / external HTTP. requests without timeout can hang forever.
 DEFAULT_HTTP_TIMEOUT = 30.0
@@ -51,21 +53,21 @@ def resolve_rpc_url(urls=None, timeout=3.0):
     Raises:
         Exception: if none of the candidates respond
     """
-    logger = logging.getLogger('CleepApi')
+    logger = logging.getLogger("CleepApi")
     candidates = urls or DEFAULT_RPC_URLS
     last_error = None
     for base in candidates:
-        health_url = urllib.parse.urljoin(base.rstrip('/') + '/', 'health')
+        health_url = urllib.parse.urljoin(base.rstrip("/") + "/", "health")
         try:
-            logger.debug('Probing Cleep RPC %s', health_url)
+            logger.debug("Probing Cleep RPC %s", health_url)
             requests.get(health_url, timeout=timeout, verify=False)
-            logger.info('Using Cleep RPC %s', base)
-            return base.rstrip('/')
+            logger.info("Using Cleep RPC %s", base)
+            return base.rstrip("/")
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout, requests.exceptions.SSLError) as error:
-            logger.debug('Cleep RPC not reachable at %s: %s', base, error)
+            logger.debug("Cleep RPC not reachable at %s: %s", base, error)
             last_error = error
 
-    raise Exception('Unable to reach Cleep RPC (tried %s): %s' % (', '.join(candidates), last_error))
+    raise Exception("Unable to reach Cleep RPC (tried %s): %s" % (", ".join(candidates), last_error))
 
 
 def local_socket_available(path=None):
@@ -119,10 +121,7 @@ def ensure_cleep_rpc(timeout=CLEEP_BOOT_TIMEOUT):
             last_error = error
             time.sleep(2.0)
 
-    raise Exception(
-        "Cleep RPC not ready after %.0fs (doc/breaking-changes need a live instance): %s"
-        % (timeout, last_error)
-    )
+    raise Exception("Cleep RPC not ready after %.0fs (doc/breaking-changes need a live instance): %s" % (timeout, last_error))
 
 
 def http_request(
@@ -148,9 +147,7 @@ def http_request(
 
     for attempt in range(attempts):
         try:
-            resp = requests.request(
-                method, url, timeout=timeout, verify=verify, **kwargs
-            )
+            resp = requests.request(method, url, timeout=timeout, verify=verify, **kwargs)
             if resp.status_code in TRANSIENT_HTTP_STATUS and attempt < attempts - 1:
                 logger.debug(
                     "Transient HTTP %s on %s %s (attempt %s/%s), retrying",
@@ -160,7 +157,7 @@ def http_request(
                     attempt + 1,
                     attempts,
                 )
-                time.sleep(backoff * (2 ** attempt))
+                time.sleep(backoff * (2**attempt))
                 continue
             return resp
         except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as error:
@@ -174,7 +171,7 @@ def http_request(
                     attempt + 1,
                     attempts,
                 )
-                time.sleep(backoff * (2 ** attempt))
+                time.sleep(backoff * (2**attempt))
                 continue
             raise
 
@@ -188,9 +185,9 @@ def _http_path(url):
     Return the path and query of an RPC URL.
     """
     parts = urllib.parse.urlsplit(url)
-    path = parts.path or '/'
+    path = parts.path or "/"
     if parts.query:
-        path += '?' + parts.query
+        path += "?" + parts.query
     return path
 
 
@@ -201,29 +198,29 @@ def _read_http_response(sock):
     Returns:
         tuple: status code (int), body (bytes)
     """
-    data = b''
-    while b'\r\n\r\n' not in data:
+    data = b""
+    while b"\r\n\r\n" not in data:
         chunk = sock.recv(4096)
         if not chunk:
             break
         data += chunk
-    if b'\r\n\r\n' not in data:
-        raise Exception('Incomplete HTTP response from local socket')
+    if b"\r\n\r\n" not in data:
+        raise Exception("Incomplete HTTP response from local socket")
 
-    header_blob, rest = data.split(b'\r\n\r\n', 1)
-    lines = header_blob.split(b'\r\n')
+    header_blob, rest = data.split(b"\r\n\r\n", 1)
+    lines = header_blob.split(b"\r\n")
     status_code = int(lines[0].split()[1])
     headers = {}
     for line in lines[1:]:
-        if b':' not in line:
+        if b":" not in line:
             continue
-        name, value = line.split(b':', 1)
-        headers[name.decode('ascii').lower()] = value.strip().decode('ascii')
+        name, value = line.split(b":", 1)
+        headers[name.decode("ascii").lower()] = value.strip().decode("ascii")
 
-    if headers.get('transfer-encoding', '').lower() == 'chunked':
+    if headers.get("transfer-encoding", "").lower() == "chunked":
         body = _read_chunked(sock, rest)
-    elif 'content-length' in headers:
-        length = int(headers['content-length'])
+    elif "content-length" in headers:
+        length = int(headers["content-length"])
         while len(rest) < length:
             chunk = sock.recv(4096)
             if not chunk:
@@ -245,15 +242,15 @@ def _read_chunked(sock, pending):
     Decode a chunked HTTP body.
     """
     data = pending
-    body = b''
+    body = b""
     while True:
-        while b'\r\n' not in data:
+        while b"\r\n" not in data:
             chunk = sock.recv(4096)
             if not chunk:
                 return body
             data += chunk
-        size_line, data = data.split(b'\r\n', 1)
-        size = int(size_line.split(b';', 1)[0], 16)
+        size_line, data = data.split(b"\r\n", 1)
+        size = int(size_line.split(b";", 1)[0], 16)
         if size == 0:
             return body
         while len(data) < size + 2:
@@ -262,7 +259,7 @@ def _read_chunked(sock, pending):
                 return body
             data += chunk
         body += data[:size]
-        data = data[size + 2:]
+        data = data[size + 2 :]
 
 
 def request_over_local_socket(method, url, json_body=None, timeout=30.0, path=None):
@@ -280,22 +277,23 @@ def request_over_local_socket(method, url, json_body=None, timeout=30.0, path=No
         requests.Response
     """
     import socket
+
     from requests import Response
 
     socket_path = path or LOCAL_SOCKET_PATH
     http_path = _http_path(url)
-    body = b''
+    body = b""
     headers = [
-        '%s %s HTTP/1.1' % (method, http_path),
-        'Host: localhost',
-        'Accept: application/json',
-        'Connection: close',
+        "%s %s HTTP/1.1" % (method, http_path),
+        "Host: localhost",
+        "Accept: application/json",
+        "Connection: close",
     ]
     if json_body is not None:
-        body = json.dumps(json_body).encode('utf-8')
-        headers.append('Content-Type: application/json')
-        headers.append('Content-Length: %s' % len(body))
-    raw = ('\r\n'.join(headers) + '\r\n\r\n').encode('ascii') + body
+        body = json.dumps(json_body).encode("utf-8")
+        headers.append("Content-Type: application/json")
+        headers.append("Content-Length: %s" % len(body))
+    raw = ("\r\n".join(headers) + "\r\n\r\n").encode("ascii") + body
 
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.settimeout(timeout)
@@ -309,12 +307,12 @@ def request_over_local_socket(method, url, json_body=None, timeout=30.0, path=No
     response = Response()
     response.status_code = status_code
     response._content = payload
-    response.url = 'http://localhost' + http_path
-    response.encoding = 'utf-8'
+    response.url = "http://localhost" + http_path
+    response.encoding = "utf-8"
     return response
 
 
-class CleepApi():
+class CleepApi:
     """
     Cleep api helper
     """
@@ -327,7 +325,7 @@ class CleepApi():
                 rpc_url = resolve_rpc_url()
             except Exception:
                 rpc_url = DEFAULT_RPC_URLS[0]
-        self.logger.debug('RPC url: %s', rpc_url)
+        self.logger.debug("RPC url: %s", rpc_url)
 
         self.command_url = urllib.parse.urljoin(rpc_url, "/command")
         self.get_doc_url = urllib.parse.urljoin(rpc_url, "/doc/")
@@ -337,15 +335,15 @@ class CleepApi():
         """
         Send command to restart backend
         """
-        self.logger.info('Restarting backend')
+        self.logger.info("Restarting backend")
 
-        cmd = '/bin/systemctl restart cleep'
+        cmd = "/bin/systemctl restart cleep"
         c = Console()
         # Maximum wait. systemctl returns as soon as the service has restarted.
         resp = c.command(cmd, timeout=60)
-        self.logger.debug('Systemctl resp: %s' % resp)
-        if resp['killed'] or resp['returncode'] != 0:
-            self.logger.error('Error restarting cleep backend')
+        self.logger.debug("Systemctl resp: %s" % resp)
+        if resp["killed"] or resp["returncode"] != 0:
+            self.logger.error("Error restarting cleep backend")
             return False
 
         return True
@@ -354,11 +352,11 @@ class CleepApi():
         """
         Send command to restart frontend
         """
-        self.logger.info('Restarting frontend')
-        data = {'to':'developer', 'command':'restart_frontend'}
+        self.logger.info("Restarting frontend")
+        data = {"to": "developer", "command": "restart_frontend"}
         result = self.__post(self.command_url, data)
         if not result or result[0] != 200:
-            self.logger.error('Error restarting cleep frontend')
+            self.logger.error("Error restarting cleep frontend")
             return False
         return True
 
@@ -370,21 +368,21 @@ class CleepApi():
         the browser cannot keep stale core or module JS.
         """
         data = {
-            'to': 'inventory',
-            'command': 'bump_rpc_asset_cache',
-            'params': {},
+            "to": "inventory",
+            "command": "bump_rpc_asset_cache",
+            "params": {},
         }
         result = self.__post(self.command_url, data)
         if not result or result[0] != 200:
             # Older cores only expose set_rpc_cache_control
             data = {
-                'to': 'inventory',
-                'command': 'set_rpc_cache_control',
-                'params': {'cache_enabled': False},
+                "to": "inventory",
+                "command": "set_rpc_cache_control",
+                "params": {"cache_enabled": False},
             }
             result = self.__post(self.command_url, data)
             if not result or result[0] != 200:
-                self.logger.debug('Unable to disable frontend static cache')
+                self.logger.debug("Unable to disable frontend static cache")
                 return False
         return True
 
@@ -392,10 +390,10 @@ class CleepApi():
         """
         Tell the developer UI a watch sync is starting.
         """
-        data = {'to': 'developer', 'command': 'notify_sync_started'}
+        data = {"to": "developer", "command": "notify_sync_started"}
         result = self.__post(self.command_url, data)
         if not result or result[0] != 200:
-            self.logger.debug('Unable to notify sync started')
+            self.logger.debug("Unable to notify sync started")
             return False
         return True
 
@@ -403,10 +401,10 @@ class CleepApi():
         """
         Tell the developer UI a watch sync finished without restart.
         """
-        data = {'to': 'developer', 'command': 'notify_sync_done'}
+        data = {"to": "developer", "command": "notify_sync_done"}
         result = self.__post(self.command_url, data)
         if not result or result[0] != 200:
-            self.logger.debug('Unable to notify sync done')
+            self.logger.debug("Unable to notify sync done")
             return False
         return True
 
@@ -414,10 +412,10 @@ class CleepApi():
         """
         Tell the developer UI a watch sync failed.
         """
-        data = {'to': 'developer', 'command': 'notify_sync_failed'}
+        data = {"to": "developer", "command": "notify_sync_failed"}
         result = self.__post(self.command_url, data)
         if not result or result[0] != 200:
-            self.logger.debug('Unable to notify sync failed')
+            self.logger.debug("Unable to notify sync failed")
             return False
         return True
 
@@ -433,7 +431,7 @@ class CleepApi():
         """
         url = urllib.parse.urljoin(self.get_doc_url, module_name)
 
-        (status_code, resp) = self.__get(url, timeout=DOC_HTTP_TIMEOUT)
+        status_code, resp = self.__get(url, timeout=DOC_HTTP_TIMEOUT)
 
         if status_code != 200:
             raise Exception("Unable to call cleep %s endpoint" % url)
@@ -453,7 +451,7 @@ class CleepApi():
         """
         url = urllib.parse.urljoin(self.check_doc_url, module_name)
 
-        (status_code, resp) = self.__get(url, timeout=DOC_HTTP_TIMEOUT)
+        status_code, resp = self.__get(url, timeout=DOC_HTTP_TIMEOUT)
 
         if status_code != 200:
             raise Exception("Unable to call cleep %s endpoint" % url)
@@ -472,24 +470,20 @@ class CleepApi():
             tuple: post response::
 
                 (status code (int), data (any))
-        
+
             None: if error occured
         """
         try:
             self.logger.debug("POST url: %s", url)
             if local_socket_available():
-                resp = self.__local_socket_with_retry(
-                    "POST", url, json_body=data, timeout=timeout
-                )
+                resp = self.__local_socket_with_retry("POST", url, json_body=data, timeout=timeout)
             else:
-                resp = http_request(
-                    "POST", url, json=data, verify=False, timeout=timeout
-                )
+                resp = http_request("POST", url, json=data, verify=False, timeout=timeout)
             resp_data = resp.json()
-            self.logger.debug('Response[%s]: %s', resp.status_code, resp_data)
+            self.logger.debug("Response[%s]: %s", resp.status_code, resp_data)
             return (resp.status_code, resp_data)
         except Exception as e:
-            if self.logger.getEffectiveLevel()==logging.DEBUG:
+            if self.logger.getEffectiveLevel() == logging.DEBUG:
                 self.logger.exception('Error occured while requesting POST "%s"' % url)
             else:
                 self.logger.error('Error occured while requesting POST "%s": %s' % (url, str(e)))
@@ -516,10 +510,10 @@ class CleepApi():
             else:
                 resp = http_request("GET", url, verify=False, timeout=timeout)
             resp_data = resp.json()
-            self.logger.debug('Response[%s]: %s', resp.status_code, resp_data)
+            self.logger.debug("Response[%s]: %s", resp.status_code, resp_data)
             return (resp.status_code, resp_data)
         except Exception as e:
-            if self.logger.getEffectiveLevel()==logging.DEBUG:
+            if self.logger.getEffectiveLevel() == logging.DEBUG:
                 self.logger.exception('Error occured while requesting GET "%s"' % url)
             else:
                 self.logger.error('Error occured while requesting GET "%s": %s' % (url, str(e)))
@@ -536,9 +530,7 @@ class CleepApi():
         last_error = None
         for attempt in range(attempts):
             try:
-                return request_over_local_socket(
-                    method, url, json_body=json_body, timeout=timeout
-                )
+                return request_over_local_socket(method, url, json_body=json_body, timeout=timeout)
             except (OSError, TimeoutError, Exception) as error:
                 # Broad catch: unix socket can raise ConnectionRefusedError / BrokenPipe
                 # while Cleep is restarting after a sync.
@@ -553,5 +545,5 @@ class CleepApi():
                     attempt + 1,
                     attempts,
                 )
-                time.sleep(backoff * (2 ** attempt))
+                time.sleep(backoff * (2**attempt))
         raise last_error or Exception("Local socket request failed")

@@ -4,6 +4,7 @@
 Forces a production-like gevent monkey-patch before pytest/coverage import app
 code, and enables faulthandler dumps (SIGUSR1 / fatal signals) for CI admins.
 """
+
 try:
     from gevent import monkey
 

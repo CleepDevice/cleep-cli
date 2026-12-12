@@ -6,7 +6,6 @@ import tempfile
 
 from cleepcli.test import coverage_report_to_dict, is_file_coverage_valid
 
-
 SAMPLE_COVERAGE = """Name                                    Stmts   Miss  Cover
 -----------------------------------------------------------
 /tmp/demo/backend/demo.py                  42      2    95%
@@ -45,15 +44,11 @@ def test_coverage_report_to_dict_parses_relative_paths():
 
 
 def test_is_file_coverage_valid_skips_init():
-    assert is_file_coverage_valid(
-        {"file": "/tmp/demo/backend/__init__.py", "statements": 0, "coverage": 100}
-    )
+    assert is_file_coverage_valid({"file": "/tmp/demo/backend/__init__.py", "statements": 0, "coverage": 100})
 
 
 def test_is_file_coverage_valid_rejects_fully_uncovered():
-    assert not is_file_coverage_valid(
-        {"file": "/tmp/demo/backend/empty.py", "statements": 0, "coverage": 100}
-    )
+    assert not is_file_coverage_valid({"file": "/tmp/demo/backend/empty.py", "statements": 0, "coverage": 100})
 
 
 def test_is_file_coverage_valid_rejects_too_many_pragmas():
@@ -64,9 +59,7 @@ def test_is_file_coverage_valid_rejects_too_many_pragmas():
         handle.write("c = 1  # pragma: no cover\n")
         path = handle.name
     try:
-        assert not is_file_coverage_valid(
-            {"file": path, "statements": 10, "coverage": 80}
-        )
+        assert not is_file_coverage_valid({"file": path, "statements": 10, "coverage": 80})
     finally:
         os.unlink(path)
 
@@ -77,8 +70,6 @@ def test_is_file_coverage_valid_allows_one_pragma():
         handle.write("b = 1  # pragma: no cover\n")
         path = handle.name
     try:
-        assert is_file_coverage_valid(
-            {"file": path, "statements": 11, "coverage": 90}
-        )
+        assert is_file_coverage_valid({"file": path, "statements": 11, "coverage": 90})
     finally:
         os.unlink(path)

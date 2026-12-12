@@ -5,6 +5,9 @@
 - `modcheckbackend` / `frontend` / `scripts` / `tests` / `changelog` / `doc` / `breakingchanges` / `coretestscov` `--json`: write the JSON object on **stdout** (logs already on stderr since 1.50.13) so developer Analyze and other stdout parsers stop seeing an empty payload
 - `modbuild`: same stdout JSON contract — developer was treating a successful build as failure because the result JSON only appeared on stderr
 - Tests: `test_cli_json_stdout` — CliRunner with split stdout/stderr, parse like developer (`__cli_check` / `build_application`), plus source guard against `logging.info(json.dumps)` in `as_json` / modbuild paths
+- Dev: black + isort pre-commit hooks (same style as cleepapp-system: line-length 130); Cursor rule to always run unit tests before finishing CLI changes
+- `pico` status/build: defer `cleep` firmware_manifest import until after empty-dir / SDK checks so unit tests (and hosts without cleep) fail with PicoError instead of ModuleNotFoundError
+- Tests: scaffold assertion updated for `test_execute_command` template name
 
 # [1.50.15]
 

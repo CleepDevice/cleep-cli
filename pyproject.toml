@@ -1,3 +1,21 @@
 [build-system]
 requires = ["setuptools>=61", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[tool.black]
+line-length = 130
+target-version = ["py39"]
+extend-exclude = '''
+/(
+  \.venv
+  | build
+  | dist
+)/
+'''
+
+[tool.isort]
+profile = "black"
+line_length = 130
+known_first_party = ["cleepcli"]
+known_third_party = ["click", "pytest"]
+skip_glob = [".venv/**", "build/**", "dist/**"]

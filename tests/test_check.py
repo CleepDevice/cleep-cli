@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cleepcli.check import Check
 from cleepcli import config
+from cleepcli.check import Check
 
 
 @pytest.fixture
@@ -17,23 +17,17 @@ def check():
 
 
 def test_check_constant_missing(check):
-    msg = check._Check__check_constant(
-        {"name": "MODULE_NAME", "type": str, "value": None}
-    )
+    msg = check._Check__check_constant({"name": "MODULE_NAME", "type": str, "value": None})
     assert "missing" in msg
 
 
 def test_check_constant_wrong_type(check):
-    msg = check._Check__check_constant(
-        {"name": "MODULE_VERSION", "type": str, "value": 1}
-    )
+    msg = check._Check__check_constant({"name": "MODULE_VERSION", "type": str, "value": 1})
     assert "wrong type" in msg
 
 
 def test_check_constant_empty_string(check):
-    msg = check._Check__check_constant(
-        {"name": "MODULE_NAME", "type": str, "value": ""}
-    )
+    msg = check._Check__check_constant({"name": "MODULE_NAME", "type": str, "value": ""})
     assert "empty" in msg
 
 
@@ -51,12 +45,7 @@ def test_check_constant_validator(check):
 
 
 def test_check_constant_ok(check):
-    assert (
-        check._Check__check_constant(
-            {"name": "MODULE_NAME", "type": str, "value": "demo"}
-        )
-        is None
-    )
+    assert check._Check__check_constant({"name": "MODULE_NAME", "type": str, "value": "demo"}) is None
 
 
 def test_check_backend_constants_board_include(check):
@@ -75,12 +64,14 @@ def test_check_backend_constants_board_include(check):
         MODULE_BOARD_INCLUDE = ["a020d3"]
         MODULE_BOARD_EXCLUDE = []
 
-    with patch("cleepcli.check.APP_CATEGORIES_CHECK_DISABLED", True), patch(
-        "cleepcli.check.APP_BOARD_REQUIRES_CHECK_DISABLED", False
-    ), patch(
-        "cleepcli.check.build_board_requires",
-        return_value=["a020d3"],
-    ) as build:
+    with (
+        patch("cleepcli.check.APP_CATEGORIES_CHECK_DISABLED", True),
+        patch("cleepcli.check.APP_BOARD_REQUIRES_CHECK_DISABLED", False),
+        patch(
+            "cleepcli.check.build_board_requires",
+            return_value=["a020d3"],
+        ) as build,
+    ):
         result = check._Check__check_backend_constants(Mod)
     assert result["errors"] == []
     assert result["board_requires"] == ["a020d3"]
@@ -127,11 +118,13 @@ def test_build_metadata_includes_board_requires(check):
         MODULE_BOARD_INCLUDE = []
         MODULE_BOARD_EXCLUDE = ["000e"]
 
-    with patch("cleepcli.check.APP_CATEGORIES_CHECK_DISABLED", True), patch(
-        "cleepcli.check.APP_BOARD_REQUIRES_CHECK_DISABLED", False
-    ), patch(
-        "cleepcli.check.build_board_requires",
-        return_value=["!000e"],
+    with (
+        patch("cleepcli.check.APP_CATEGORIES_CHECK_DISABLED", True),
+        patch("cleepcli.check.APP_BOARD_REQUIRES_CHECK_DISABLED", False),
+        patch(
+            "cleepcli.check.build_board_requires",
+            return_value=["!000e"],
+        ),
     ):
         result = check._Check__build_metadata(Mod)
     assert result["metadata"]["board_requires"] == ["!000e"]
@@ -195,8 +188,9 @@ def test_check_module_tree_lists_files_and_skips_gitkeep(check, tmp_path):
     dst = tmp_path / "opt" / module
     dst.mkdir(parents=True)
 
-    with patch.object(config, "MODULES_SRC", str(tmp_path / "modules")), patch.object(
-        config, "MODULES_DST", str(tmp_path / "opt")
+    with (
+        patch.object(config, "MODULES_SRC", str(tmp_path / "modules")),
+        patch.object(config, "MODULES_DST", str(tmp_path / "opt")),
     ):
         result = check._check_module_tree(module, "bin")
 

@@ -178,8 +178,7 @@ class WatchService:
         # Restart after forced upgrade, unit change, or pip-replaced cleep-cli.
         if was_active and (restart_if_active or unit_changed or cli_upgraded):
             self.logger.info(
-                "Restarting %s to apply watcher changes "
-                "(forced=%s unit_changed=%s cli_upgraded=%s)",
+                "Restarting %s to apply watcher changes " "(forced=%s unit_changed=%s cli_upgraded=%s)",
                 WATCH_SERVICE,
                 restart_if_active,
                 unit_changed,

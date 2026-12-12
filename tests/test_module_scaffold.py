@@ -11,7 +11,7 @@ def test_test_default_is_pytest_style():
     }
     assert "import pytest" in rendered
     assert "def test_get_module_config(cleep_session):" in rendered
-    assert "def test_my_function(cleep_session):" in rendered
+    assert "def test_execute_command(cleep_session):" in rendered
     assert "get_log_level" in rendered
     assert "unittest.TestCase" not in rendered
     assert "hybrid" not in rendered.lower()
