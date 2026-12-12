@@ -10,7 +10,7 @@ Commands that CI captures into files (`modtestscov --json`, `modcheckcode --json
 1. **Stdout** = one JSON object (or the documented machine payload) only.
 2. **Stderr** = all human logs (basicConfig), threshold messages, coverage abuse errors, diagnostics.
 3. After changing parse/score/path logic used by those commands: add/adjust a **unit test** that would have caught the regression (e.g. relative `backend/foo.py` paths, not a `/foo.py` suffix).
-4. Bump **VERSION + CHANGELOG** in the same change; publish to PyPI (cleep-ci stages use unpinned `--upgrade`). App postinst pins are separate if the installed app must keep that CLI.
+4. Bump **VERSION + CHANGELOG** in the same change; publish to PyPI (cleep-ci stages use unpinned `--upgrade`). Also bump developer `scripts/postinst.json` (`cleepcli>=…`) — see rule `developer-postinst-pin`.
 
 ```text
 ❌ BAD — logging.info(threshold) with basicConfig→stdout while CI redirects to cov.json

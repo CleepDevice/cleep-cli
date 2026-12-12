@@ -1,0 +1,23 @@
+---
+description: When bumping cleep-cli VERSION, also pin developer postinst.json
+alwaysApply: true
+---
+
+# Developer postinst pin (cleepcli)
+
+When you bump **`cleepcli/version.py`** (and CHANGELOG) for a shippable CLI release:
+
+1. Also update the developer app pin in the sibling repo:
+   - path: `../cleepapp-developer/scripts/postinst.json`  
+     (or `/home/tang/cleep/cleepapp-developer/scripts/postinst.json`)
+2. Set the pip entry to **`cleepcli>=X.Y.Z`** matching the new VERSION (use `>=`, never `==` — a hard pin downgrades CI’s unpinned `--upgrade` and reintroduces old bugs).
+3. Mention the pin bump in **developer** `CHANGELOG.md` under the current module version section (or next ship section if that app is mid-feature); do **not** leave the pin only in chat.
+4. Remind that the installed device only gets the pin after developer is **rebuilt/published** (zip + market) — PyPI alone is not enough for `cimodinstall` / postinst.
+
+CI stages stay unpinned (`pip install cleepcli --upgrade`). This pin is product runtime on the Pi via the developer app.
+
+```text
+❌ BAD — bump cleep-cli to 1.50.17, forget developer postinst still at >=1.50.10
+❌ BAD — "cleepcli==1.50.17" in postinst.json
+✅ GOOD — VERSION 1.50.17 + postinst.json "cleepcli>=1.50.17" + developer CHANGELOG note
+```
