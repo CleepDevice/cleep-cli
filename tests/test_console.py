@@ -71,3 +71,23 @@ def test_endless_console_timeout_kills_process():
     assert not console.is_alive()
     assert console.killed is True
     assert ended["killed"] is True
+
+
+def test_endless_console_timeout_dump_uses_sigusr1_then_kill():
+    """Admin channel: SIGUSR1 dump before reap; must not vanish in a refactor."""
+    import signal
+    from unittest.mock import patch
+
+    console = EndlessConsole("true", lambda *_: None, timeout=1.0)
+    with (
+        patch("os.killpg") as killpg,
+        patch("os.getpgid", return_value=4242),
+        patch("time.sleep", return_value=None),
+        patch.object(console, "_EndlessConsole__stop"),
+        patch.object(console, "_EndlessConsole__reap_child"),
+    ):
+        console._EndlessConsole__timeout_dump_then_kill(1234)
+
+    assert killpg.call_count >= 1
+    assert killpg.call_args_list[0].args[1] == signal.SIGUSR1
+    assert console.killed is True

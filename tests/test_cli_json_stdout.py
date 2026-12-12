@@ -291,3 +291,30 @@ def test_source_guard_as_json_and_modbuild_use_stdout():
     assert "sys.stdout.write(json.dumps(res)" in build_tail
     assert "logging.info(json.dumps(res))" not in build_tail
     assert not forbidden, "as_json branch still logs JSON:\n" + "\n".join(forbidden)
+
+
+def test_source_guard_logging_goes_to_stderr():
+    """Human logs must not share stdout with machine JSON (basicConfig stream)."""
+    text = _CLI_PATH.read_text(encoding="utf-8")
+    assert "stream=sys.stderr" in text
+    assert text.count("stream=sys.stderr") >= 2
+
+
+def test_modtestscov_threshold_failure_keeps_json_on_stdout(cli_mod, runner):
+    """Threshold message on stderr; JSON still on stdout; exit 1 for CI."""
+    result = _invoke(
+        cli_mod,
+        runner,
+        ["modtestscov", "--module", "demo", "--json", "--threshold", "9"],
+        _module_name_patch(cli_mod),
+        patch.object(
+            cli_mod,
+            "Test",
+            return_value=MagicMock(module_tests_coverage=MagicMock(return_value={"score": 8.0, "files": []})),
+        ),
+    )
+    assert result.exit_code == 1
+    parsed = developer_parse_check_stdout(_stdout_lines(result))
+    assert parsed["score"] == 8.0
+    stderr = "\n".join(_stderr_lines(result))
+    assert "threshold" in stderr.lower() or "requirements" in stderr.lower()

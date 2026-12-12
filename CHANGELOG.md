@@ -8,6 +8,7 @@
 - Dev: black + isort pre-commit hooks (same style as cleepapp-system: line-length 130); Cursor rule to always run unit tests before finishing CLI changes
 - `pico` status/build: defer `cleep` firmware_manifest import until after empty-dir / SDK checks so unit tests (and hosts without cleep) fail with PicoError instead of ModuleNotFoundError
 - Tests: scaffold assertion updated for `test_execute_command` template name
+- Tests: regression guards — coverage path `/developer.py` false-match + relative→absolute resolve; modtests 15 min timeout only on full runs; sitecustomize gevent/faulthandler; CLI stderr logging + threshold; EndlessConsole SIGUSR1 dump; corepublish `--skip-existing` / `--force`
 
 # [1.50.15]
 
