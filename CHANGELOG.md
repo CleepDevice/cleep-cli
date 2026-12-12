@@ -3,6 +3,8 @@
 # [1.50.16]
 
 - `modcheckbackend` / `frontend` / `scripts` / `tests` / `changelog` / `doc` / `breakingchanges` / `coretestscov` `--json`: write the JSON object on **stdout** (logs already on stderr since 1.50.13) so developer Analyze and other stdout parsers stop seeing an empty payload
+- `modbuild`: same stdout JSON contract — developer was treating a successful build as failure because the result JSON only appeared on stderr
+- Tests: `test_cli_json_stdout` — CliRunner with split stdout/stderr, parse like developer (`__cli_check` / `build_application`), plus source guard against `logging.info(json.dumps)` in `as_json` / modbuild paths
 
 # [1.50.15]
 

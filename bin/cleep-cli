@@ -641,7 +641,9 @@ def modbuild(ctx, module, ci):
     p = Package()
     try:
         res = p.build_module(module, ci)
-        logging.info(json.dumps(res))
+        # stdout = JSON only — developer parses res["stdout"][0] after build
+        sys.stdout.write(json.dumps(res) + '\n')
+        sys.stdout.flush()
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
             logging.exception('Build module "%s" failed:' % module)
