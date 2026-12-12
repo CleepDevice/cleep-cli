@@ -93,13 +93,20 @@ class Test():
     Handle test processes
     """
     COVERAGE_PATH = '/opt/cleep/.coverage'
+    # Guard against hung ``coverage run`` after pytest printed its summary.
+    MODTESTS_TIMEOUT = 15 * 60
+    # Product / developer UI — no stacks, no coverage jargon (admin dump is WP stderr).
+    MODTESTS_TIMEOUT_USER_MESSAGE = (
+        'Tests stopped after 15 minutes. Module tests should not take this long '
+        'on a small app; the run was aborted.'
+    )
 
     def __init__(self):
         self.logger = logging.getLogger(self.__class__.__name__)
         self.__endless_command_running = False
         self.__endless_command_return_code = 0
-        self.__module_version = None
         self.__stderr = []
+        self.__module_version = None
         if not os.path.exists(self.COVERAGE_PATH):
             try:
                 os.makedirs(self.COVERAGE_PATH)
@@ -290,11 +297,24 @@ cd "%(path)s"
         self.logger.debug('Test cmd: %s' % cmd)
         self.__endless_command_running = True
         self.__reset_stds()
-        c = EndlessConsole(cmd, self.__console_callback, self.__console_end_callback)
+        # Functional / pattern runs are usually short; full coverage runs need a
+        # hard ceiling so CI cannot sit forever after pytest's summary.
+        endless_timeout = None if (pattern or functional) else self.MODTESTS_TIMEOUT
+        c = EndlessConsole(
+            cmd,
+            self.__console_callback,
+            self.__console_end_callback,
+            timeout=endless_timeout,
+        )
         c.start()
 
         while self.__endless_command_running:
             time.sleep(0.25)
+
+        if c.killed and endless_timeout is not None:
+            # Clear product message only — technical dump already went to stderr via EndlessConsole.
+            self.logger.error(self.MODTESTS_TIMEOUT_USER_MESSAGE)
+            return False
 
         # display coverage report
         if display_coverage and not functional:
@@ -318,6 +338,16 @@ cd "%(path)s"
 
         return True
 
+    def __modtests_pythonpath(self, module_root_path):
+        """
+        PYTHONPATH for app tests: gevent sitecustomize first, then module root.
+
+        ``modtests_site/sitecustomize.py`` monkey-patches gevent (production-like)
+        and registers faulthandler for admin dumps on EndlessConsole timeout.
+        """
+        site_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modtests_site')
+        return '%s:%s' % (site_dir, module_root_path)
+
     def __get_tests_cmd_with_coverage(self, module_root_path, coverage_file_path):
         """
         Return cmdline to run full tests on module with coverage (pytest hybrid).
@@ -325,11 +355,12 @@ cd "%(path)s"
         App root is on PYTHONPATH so tests import ``backend.*`` without sys.path hacks.
         PYTHONWARNINGS silences noisy third-party DeprecationWarnings (not coverage
         no-ctracer — that is filtered when forwarding output to the developer UI).
+        concurrency=gevent matches Cleep production (see modtests_site sitecustomize).
         """
         return """
 cd "%s"
-PYTHONWARNINGS=ignore::DeprecationWarning PYTHONPATH=. COVERAGE_FILE=%s coverage run --omit="*/lib/python*/*","*/tests/*","test_*" --source=backend --concurrency=thread -m pytest --tb=short -ra -m "not functional" tests
-        """ % (module_root_path, coverage_file_path)
+PYTHONWARNINGS=ignore::DeprecationWarning PYTHONFAULTHANDLER=1 PYTHONPATH=%s COVERAGE_FILE=%s coverage run --omit="*/lib/python*/*","*/tests/*","test_*" --source=backend --concurrency=gevent -m pytest --tb=short -ra -m "not functional" tests
+        """ % (module_root_path, self.__modtests_pythonpath(module_root_path), coverage_file_path)
 
     def __get_functional_tests_cmd(self, module_root_path):
         """
@@ -337,22 +368,23 @@ PYTHONWARNINGS=ignore::DeprecationWarning PYTHONPATH=. COVERAGE_FILE=%s coverage
         """
         return """
 cd "%s"
-CLEEP_FUNCTIONAL_TESTS=1 PYTHONPATH=. python3 -m pytest -v --tb=short -ra -m functional tests
-        """ % module_root_path
+CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m functional tests
+        """ % (module_root_path, self.__modtests_pythonpath(module_root_path))
 
     def __get_tests_cmd_with_pattern(self, module_root_path, pattern, functional=False):
         """
         Return cmdline to run tests matching specified pattern (no coverage).
         """
+        pythonpath = self.__modtests_pythonpath(module_root_path)
         if functional:
             return """
 cd "%s"
-CLEEP_FUNCTIONAL_TESTS=1 PYTHONPATH=. python3 -m pytest --tb=short -ra -m functional tests -k "%s"
-            """ % (module_root_path, pattern)
+CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest --tb=short -ra -m functional tests -k "%s"
+            """ % (module_root_path, pythonpath, pattern)
         return """
 cd "%s"
-PYTHONPATH=. python3 -m pytest --tb=short -ra -m "not functional" tests -k "%s"
-        """ % (module_root_path, pattern)
+PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest --tb=short -ra -m "not functional" tests -k "%s"
+        """ % (module_root_path, pythonpath, pattern)
 
     def module_tests_coverage(self, module_name, missing=False, as_json=False, quiet=True):
         """

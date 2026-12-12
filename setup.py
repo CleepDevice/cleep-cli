@@ -39,7 +39,12 @@ setup(
     maintainer_email="tanguy.bonneau@gmail.com",
     url="https://github.com/CleepDevice/cleep-cli",
     packages=["cleepcli"],
-    package_data={"cleepcli": ["systemd/cleep-watch.service"]},
+    package_data={
+        "cleepcli": [
+            "systemd/cleep-watch.service",
+            "modtests_site/sitecustomize.py",
+        ]
+    },
     include_package_data=True,
     install_requires=get_requirements(),
     python_requires=">=3.7",

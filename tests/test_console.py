@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 
 import logging
+import time
 
-from cleepcli.console import Console, ON_POSIX
+from cleepcli.console import Console, EndlessConsole, ON_POSIX
 
 # Console uses logging.TRACE, installed by bin/cleep-cli at runtime
 if not hasattr(logging, "TRACE"):
@@ -47,3 +48,26 @@ def test_command_timeout_sets_killed():
     assert result["killed"] is True
     assert result["error"] is True
     assert result["returncode"] != 0
+
+
+def test_endless_console_timeout_kills_process():
+    ended = {"returncode": None, "killed": None}
+
+    def on_line(stdout, stderr):
+        pass
+
+    def on_end(returncode, killed):
+        ended["returncode"] = returncode
+        ended["killed"] = killed
+
+    # timeout path sleeps ~3s for admin dump signals before SIGKILL
+    console = EndlessConsole("sleep 60", on_line, on_end, timeout=0.4)
+    console.start()
+    deadline = time.time() + 12.0
+    while console.is_alive() and time.time() < deadline:
+        time.sleep(0.05)
+    console.join(timeout=5.0)
+
+    assert not console.is_alive()
+    assert console.killed is True
+    assert ended["killed"] is True

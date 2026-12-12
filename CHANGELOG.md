@@ -1,5 +1,10 @@
 # Cleep-cli
 
+# [1.50.15]
+
+- `modtests` / `EndlessConsole`: 15 min timeout on full coverage runs — clear product error for users; admin all-thread dump on stderr (SIGUSR1/faulthandler) before kill so Woodpecker can investigate hangs
+- `modtests`: force gevent `monkey.patch_all()` via `modtests_site/sitecustomize.py` (production-like) and use `--concurrency=gevent` instead of `thread`
+
 # [1.50.14]
 
 - `watch`: do not recursively watch `cleep/tests/` (and other rejected dirs) under CORE_SRC — deleting test fixtures KeyError’d watchdog’s inotify thread and permanently stopped core sync while module watches kept working

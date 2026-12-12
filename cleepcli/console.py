@@ -20,20 +20,21 @@ ON_POSIX = os.name == "posix"
 
 class EndlessConsole(Thread):
     """
-    Helper class to execute long command line (system update...)
-    This kind of console doesn't kill command line after timeout. It just let command running
-    until end of it or if user explicitely requests to stop (or kill) it.
+    Helper class to execute long command line (system update, coverage tests…).
+    By default it lets the command run until completion or an explicit stop/kill.
+    Pass ``timeout`` (seconds) to kill the process group if it exceeds that ceiling
+    (CI guard for hung ``coverage run`` after pytest summary).
 
     This class implements thread and is non blocking unless you use join function after starting it::
 
-        c = EndlessConsole(mycmd, myclb, myendclb)
+        c = EndlessConsole(mycmd, myclb, myendclb, timeout=900)
         c.join()
 
     Notes:
         Subprocess output async reading copied from https://stackoverflow.com/a/4896288
     """
 
-    def __init__(self, command, callback, callback_end=None):
+    def __init__(self, command, callback, callback_end=None, timeout=None):
         """
         Constructor
 
@@ -43,6 +44,8 @@ class EndlessConsole(Thread):
                                  arguments: stdout (string) and stderr (string))
             callback_end (function): callback when process is terminated (the function will be called
                                      with 2 arguments: return code (string) and killed (bool))
+            timeout (float|None): optional max runtime in seconds; when exceeded the process
+                                  group is killed (guard for hung coverage/pytest, etc.)
         """
         Thread.__init__(self, daemon=True, name='endlessconsole-%s' % getattr(callback, '__name__', 'unamed'))
 
@@ -50,6 +53,7 @@ class EndlessConsole(Thread):
         self.command = command
         self.callback = callback
         self.callback_end = callback_end
+        self.timeout = float(timeout) if timeout is not None and timeout > 0 else None
         self.logger = logging.getLogger(self.__class__.__name__)
         # self.logger.setLevel(logging.DEBUG)
         self.running = True
@@ -130,6 +134,38 @@ class EndlessConsole(Thread):
         Stop command line execution
         """
         self.logger.debug('Process killed manually')
+        self.killed = True
+        self.__stop()
+        self.__reap_child()
+
+    def __timeout_dump_then_kill(self, pid):
+        """
+        On runtime timeout: ask the child for a traceback dump (admin / WP logs),
+        then SIGKILL the process group. User-facing copy belongs to the caller.
+        """
+        self.logger.error(
+            'EndlessConsole timeout after %.0fs — dumping then killing process group pid=%s',
+            self.timeout,
+            pid,
+        )
+        # Banner for admins reading Woodpecker stderr (not for product UI copy).
+        self.logger.error('=== ADMIN TRACE DUMP (timeout) begin pid=%s ===', pid)
+        if ON_POSIX and pid and pid != 1:
+            try:
+                # SIGUSR1: faulthandler.register in modtests sitecustomize
+                os.killpg(os.getpgid(pid), signal.SIGUSR1)
+            except Exception:  # pragma: no cover
+                self.logger.exception('Failed to signal process group for traceback dump')
+            # Give Python time to flush all-thread dump to stderr
+            time.sleep(2.0)
+            try:
+                # Fallback if USR1 was ignored (no faulthandler): ABRT with PYTHONFAULTHANDLER
+                if self.__proc is not None and self.__proc.poll() is None:
+                    os.killpg(os.getpgid(pid), signal.SIGABRT)
+                    time.sleep(1.0)
+            except Exception:  # pragma: no cover
+                pass
+        self.logger.error('=== ADMIN TRACE DUMP (timeout) end ===')
         self.killed = True
         self.__stop()
         self.__reap_child()
@@ -222,6 +258,11 @@ class EndlessConsole(Thread):
             if proc.returncode is not None:
                 return_code = proc.returncode
                 self.logger.debug('Process is terminated with return code %s' % proc.returncode)
+                break
+
+            # optional runtime guard (e.g. hung coverage after pytest printed summary)
+            if self.timeout is not None and (time.time() - self.__start_time) >= self.timeout:
+                self.__timeout_dump_then_kill(pid)
                 break
 
             # pause
