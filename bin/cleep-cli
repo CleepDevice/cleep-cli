@@ -173,7 +173,8 @@ def coretestscov(as_json, xml, quiet):
         res = t.core_tests_coverage(as_json=as_json, xml=xml, quiet=quiet)
 
         if as_json:
-            logging.info(json.dumps(res))
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
         else:
             logging.info(res)
     except Exception as e:
@@ -710,7 +711,9 @@ def modcheckbackend(module, author, as_json):
     try:
         res = c.check_backend(module, author)
         if as_json:
-            logging.info('%s' % json.dumps(res))
+            # stdout = JSON only (developer / CI parse stdout; logs stay on stderr)
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
         else:
             logging.info('Errors:')
             for error in res['errors']:
@@ -741,7 +744,8 @@ def modcheckfrontend(module, as_json):
     try:
         res = c.check_frontend(module)
         if as_json:
-            logging.info('%s' % json.dumps(res))
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
         else:
             logging.info('Errors:')
             for error in res['errors']:
@@ -773,7 +777,8 @@ def modcheckscripts(module, as_json):
         res = c.check_scripts(module)
         logging.debug('res: %s' % res)
         if as_json:
-            logging.info('%s' % json.dumps(res))
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
         else:
             logging.info('Errors:')
             for error in res['errors']:
@@ -802,7 +807,8 @@ def modchecktests(module, as_json):
     try:
         res = c.check_tests(module)
         if as_json:
-            logging.info('%s' % json.dumps(res))
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
         else:
             logging.info('Errors:')
             for error in res['errors']:
@@ -875,7 +881,8 @@ def modcheckchangelog(module, as_json):
     try:
         res = c.check_changelog(module)
         if as_json:
-            logging.info('%s' % json.dumps(res))
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
         else:
             logging.info('%s' % res)
     except Exception as e:
@@ -896,7 +903,8 @@ def modcheckdoc(module, as_json):
         res = c.check_module_documentation(module)
 
         if as_json:
-            logging.info("%s", json.dumps(res))
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
         else:
             message = f'Error: {res.get("message")}' if res.get("error") else "Documentation is valid"
             logging.info("%s", message)
@@ -929,7 +937,8 @@ def modcheckbreakingchanges(module, as_json):
         res = d.check_module_breaking_changes(module)
 
         if as_json:
-            logging.info('%s', json.dumps(res))
+            sys.stdout.write(json.dumps(res) + '\n')
+            sys.stdout.flush()
         else:
             if len(res["errors"]) == 0:
                 logging.info("No breaking changes detected")

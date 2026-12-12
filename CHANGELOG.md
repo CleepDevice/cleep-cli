@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.16]
+
+- `modcheckbackend` / `frontend` / `scripts` / `tests` / `changelog` / `doc` / `breakingchanges` / `coretestscov` `--json`: write the JSON object on **stdout** (logs already on stderr since 1.50.13) so developer Analyze and other stdout parsers stop seeing an empty payload
+
 # [1.50.15]
 
 - `modtests` / `EndlessConsole`: 15 min timeout on full coverage runs — clear product error for users; admin all-thread dump on stderr (SIGUSR1/faulthandler) before kill so Woodpecker can investigate hangs
