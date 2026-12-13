@@ -338,3 +338,51 @@ def test_modtestscov_threshold_failure_keeps_json_on_stdout(cli_mod, runner):
     assert parsed["score"] == 8.0
     stderr = "\n".join(_stderr_lines(result))
     assert "threshold" in stderr.lower() or "70" in stderr or "below" in stderr.lower()
+
+
+def test_modtestscov_threshold_parses_human_report_text(cli_mod, runner):
+    """Non-JSON ``modtestscov --threshold`` must parse TOTAL from the table (not res['score'] on a str)."""
+    report = "\n".join(
+        [
+            "Name    Stmts   Miss  Cover",
+            "-----------------------------",
+            "backend/foo.py     10      0   100%",
+            "TOTAL              10      0   100%",
+        ]
+    )
+    result = _invoke(
+        cli_mod,
+        runner,
+        ["modtestscov", "--module", "demo", "--threshold", "7"],
+        _module_name_patch(cli_mod),
+        patch.object(
+            cli_mod,
+            "Test",
+            return_value=MagicMock(module_tests_coverage=MagicMock(return_value=report)),
+        ),
+    )
+    assert result.exit_code == 0
+
+
+def test_modtestscov_threshold_human_report_below_gate(cli_mod, runner):
+    """Human report TOTAL below gate → exit 2 (same as JSON path)."""
+    report = "\n".join(
+        [
+            "Name    Stmts   Miss  Cover",
+            "-----------------------------",
+            "backend/foo.py     10      5    50%",
+            "TOTAL              10      5    50%",
+        ]
+    )
+    result = _invoke(
+        cli_mod,
+        runner,
+        ["modtestscov", "--module", "demo", "--threshold", "7"],
+        _module_name_patch(cli_mod),
+        patch.object(
+            cli_mod,
+            "Test",
+            return_value=MagicMock(module_tests_coverage=MagicMock(return_value=report)),
+        ),
+    )
+    assert result.exit_code == 2

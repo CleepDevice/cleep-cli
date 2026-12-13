@@ -28,6 +28,7 @@ from cleepcli.test import (
     EXIT_COVERAGE_BELOW_THRESHOLD,
     EXIT_ERROR,
     Test,
+    coverage_report_to_dict,
     is_file_coverage_valid,
 )
 from cleepcli.version import VERSION
@@ -608,24 +609,26 @@ def modtestscov(module, missing, threshold, as_json, quiet):
             # Threshold / abuse messages must not pollute stdout (basicConfig → stdout).
             sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
-            for info in res["files"]:
+            data = res
+            for info in data["files"]:
                 if not is_file_coverage_valid(info):
                     sys.exit(EXIT_ERROR)
-            if threshold > 0 and res["score"] < threshold:
-                print(
-                    "Coverage score %.1f is below the release threshold (>=%s, i.e. %s%%). "
-                    "Add unit tests before publishing." % (res["score"], threshold, int(threshold * 10)),
-                    file=sys.stderr,
-                )
-                sys.exit(EXIT_COVERAGE_BELOW_THRESHOLD)
         else:
+            # Human table on logs; parse TOTAL score from the same text for --threshold.
             logging.info(res)
-            if threshold > 0 and res["score"] < threshold:
-                logging.info(
-                    "Coverage score %.1f is below the release threshold (>=%s, i.e. %s%%). "
-                    "Add unit tests before publishing." % (res["score"], threshold, int(threshold * 10))
-                )
-                sys.exit(EXIT_COVERAGE_BELOW_THRESHOLD)
+            data = coverage_report_to_dict(res)
+
+        if threshold > 0 and data["score"] < threshold:
+            msg = "Coverage score %.1f is below the release threshold (>=%s, i.e. %s%%). " "Add unit tests before publishing." % (
+                data["score"],
+                threshold,
+                int(threshold * 10),
+            )
+            if as_json:
+                print(msg, file=sys.stderr)
+            else:
+                logging.info(msg)
+            sys.exit(EXIT_COVERAGE_BELOW_THRESHOLD)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
             logging.exception('Module "%s" tests coverage failed:' % module)

@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.20]
+
+- `modtestscov --threshold` without `--json`: parse TOTAL from the human coverage table (was treating the report string as a dict → TypeError → exit 1 after green unit tests)
+
 # [1.50.19]
 
 - `modtests`: pytest `-v` + `PYTHONUNBUFFERED=1` so developer console / CI logs show per-test progress instead of a silent `\r` progress line
