@@ -26,6 +26,16 @@ def test_coverage_cmd_uses_gevent_concurrency_and_site():
     assert "--concurrency=thread" not in cmd
     assert "modtests_site" in cmd
     assert "PYTHONFAULTHANDLER=1" in cmd
+    assert "PYTHONUNBUFFERED=1" in cmd
+    assert "pytest -v" in cmd
+
+
+def test_functional_cmd_is_verbose_and_unbuffered():
+    t = Test()
+    cmd = t._Test__get_functional_tests_cmd("/tmp/fake-app")
+    assert "pytest -v" in cmd
+    assert "PYTHONUNBUFFERED=1" in cmd
+    assert "CLEEP_FUNCTIONAL_TESTS=1" in cmd
 
 
 def test_timeout_user_message_is_non_technical():

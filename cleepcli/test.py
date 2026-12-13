@@ -421,7 +421,7 @@ cd "%(path)s"
         """
         return """
 cd "%s"
-PYTHONWARNINGS=ignore::DeprecationWarning PYTHONFAULTHANDLER=1 PYTHONPATH=%s COVERAGE_FILE=%s coverage run --omit="*/lib/python*/*","*/tests/*","test_*" --source=backend --concurrency=gevent -m pytest --tb=short -ra -m "not functional" tests
+PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore::DeprecationWarning PYTHONFAULTHANDLER=1 PYTHONPATH=%s COVERAGE_FILE=%s coverage run --omit="*/lib/python*/*","*/tests/*","test_*" --source=backend --concurrency=gevent -m pytest -v --tb=short -ra -m "not functional" tests
         """ % (module_root_path, self.__modtests_pythonpath(module_root_path), coverage_file_path)
 
     def __get_functional_tests_cmd(self, module_root_path):
@@ -430,7 +430,7 @@ PYTHONWARNINGS=ignore::DeprecationWarning PYTHONFAULTHANDLER=1 PYTHONPATH=%s COV
         """
         return """
 cd "%s"
-CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m functional tests
+PYTHONUNBUFFERED=1 CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m functional tests
         """ % (module_root_path, self.__modtests_pythonpath(module_root_path))
 
     def __get_tests_cmd_with_pattern(self, module_root_path, pattern, functional=False):
@@ -441,11 +441,11 @@ CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v
         if functional:
             return """
 cd "%s"
-CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest --tb=short -ra -m functional tests -k "%s"
+PYTHONUNBUFFERED=1 CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m functional tests -k "%s"
             """ % (module_root_path, pythonpath, pattern)
         return """
 cd "%s"
-PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest --tb=short -ra -m "not functional" tests -k "%s"
+PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m "not functional" tests -k "%s"
         """ % (module_root_path, pythonpath, pattern)
 
     def module_tests_coverage(self, module_name, missing=False, as_json=False, quiet=True):

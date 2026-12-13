@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.19]
+
+- `modtests`: pytest `-v` + `PYTHONUNBUFFERED=1` so developer console / CI logs show per-test progress instead of a silent `\r` progress line
+
 # [1.50.18]
 
 - `modcheckpragma`: static `# pragma: no cover` budget (1 per 150 lines) for Analyze / local pre-publish — no pytest required
