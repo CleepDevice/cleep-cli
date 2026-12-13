@@ -1,5 +1,13 @@
 # Cleep-cli
 
+# [1.50.18]
+
+- `modcheckpragma`: static `# pragma: no cover` budget (1 per 150 lines) for Analyze / local pre-publish — no pytest required
+- `modcheckfilesystem`: static unmanaged filesystem write scan (`self.cleep_filesystem` / `# noqa: unmanaged-fs`)
+- `modtestscov --threshold`: exit **2** when coverage score is below the gate (exit **1** stays for real errors / pragma abuse) so developer can warn without treating it as a hard crash
+- `modtests`: install `tests/requirements.txt` when present (same as CI `cimodinstall`) before running tests
+- Clearer pragma / coverage-threshold stderr messages (file, counts, % threshold)
+
 # [1.50.17]
 
 - Dev: black + isort pre-commit hooks (same style as cleepapp-system: line-length 130); Cursor rule to always run unit tests before finishing CLI changes

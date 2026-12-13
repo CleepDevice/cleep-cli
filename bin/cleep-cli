@@ -24,7 +24,12 @@ from cleepcli.git import Git
 from cleepcli.module import Module
 from cleepcli.package import Package
 from cleepcli.pico import Pico, PicoError
-from cleepcli.test import Test, is_file_coverage_valid
+from cleepcli.test import (
+    EXIT_COVERAGE_BELOW_THRESHOLD,
+    EXIT_ERROR,
+    Test,
+    is_file_coverage_valid,
+)
 from cleepcli.version import VERSION
 from cleepcli.watch import CleepWatchdog
 from cleepcli.watchsvc import WatchService
@@ -589,6 +594,11 @@ def modtests(ctx, module, coverage, copyto, pattern, functional):
 def modtestscov(module, missing, threshold, as_json, quiet):
     """
     Display module tests coverage summary
+
+    Exit codes:
+      0 — ok
+      1 — error (missing coverage data, pragma abuse, …)
+      2 — coverage score below ``--threshold`` (release gate; not a hard test failure)
     """
     t = Test()
     try:
@@ -598,25 +608,29 @@ def modtestscov(module, missing, threshold, as_json, quiet):
             # Threshold / abuse messages must not pollute stdout (basicConfig → stdout).
             sys.stdout.write(json.dumps(res) + "\n")
             sys.stdout.flush()
-            if threshold > 0 and res["score"] < threshold:
-                print(
-                    "Code confidence does not respect requirements (>=%s)" % threshold,
-                    file=sys.stderr,
-                )
-                sys.exit(1)
             for info in res["files"]:
                 if not is_file_coverage_valid(info):
-                    sys.exit(1)
+                    sys.exit(EXIT_ERROR)
+            if threshold > 0 and res["score"] < threshold:
+                print(
+                    "Coverage score %.1f is below the release threshold (>=%s, i.e. %s%%). "
+                    "Add unit tests before publishing." % (res["score"], threshold, int(threshold * 10)),
+                    file=sys.stderr,
+                )
+                sys.exit(EXIT_COVERAGE_BELOW_THRESHOLD)
         else:
             logging.info(res)
             if threshold > 0 and res["score"] < threshold:
-                logging.info("Code confidence does not respect requirements (>=%s)" % threshold)
-                sys.exit(1)
+                logging.info(
+                    "Coverage score %.1f is below the release threshold (>=%s, i.e. %s%%). "
+                    "Add unit tests before publishing." % (res["score"], threshold, int(threshold * 10))
+                )
+                sys.exit(EXIT_COVERAGE_BELOW_THRESHOLD)
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
             logging.exception('Module "%s" tests coverage failed:' % module)
         logging.error(str(e))
-        sys.exit(1)
+        sys.exit(EXIT_ERROR)
 
 
 @click.group()
@@ -1010,6 +1024,67 @@ def modcheckbreakingchanges(module, as_json):
     except Exception as e:
         if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
             logging.exception("Check documentation failed:")
+        logging.error(str(e))
+        sys.exit(1)
+
+
+@check.command()
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
+def modcheckpragma(module, as_json):
+    """
+    Check backend ``# pragma: no cover`` budget (1 per 150 source lines). Static — no tests.
+    """
+    c = Check()
+    try:
+        res = c.check_pragma_budget(module)
+        if as_json:
+            sys.stdout.write(json.dumps(res) + "\n")
+            sys.stdout.flush()
+        else:
+            logging.info("Errors:")
+            for error in res["errors"]:
+                logging.info("  - %s" % error)
+            logging.info("Warnings:")
+            for warn in res["warnings"]:
+                logging.info("  - %s" % warn)
+        if len(res["errors"]) > 0:
+            sys.exit(1)
+    except Exception as e:
+        if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
+            logging.exception("Check pragma budget failed:")
+        logging.error(str(e))
+        sys.exit(1)
+
+
+@check.command()
+@click.option("--module", callback=get_module_name, help="Module name.")
+@click.option("--backend", default=None, help="Optional path to backend/ (default: MODULES_SRC).")
+@click.option("-j", "--json", "as_json", is_flag=True, help="Output format as json")
+def modcheckfilesystem(module, backend, as_json):
+    """
+    Check backend for unmanaged filesystem writes (must use self.cleep_filesystem).
+    """
+    c = Check()
+    try:
+        res = c.check_unmanaged_filesystem(module, backend_path=backend)
+        if as_json:
+            sys.stdout.write(json.dumps(res) + "\n")
+            sys.stdout.flush()
+        else:
+            if res.get("skipped"):
+                logging.info("Skipped (core module)")
+            logging.info("Errors:")
+            for error in res["errors"]:
+                logging.info("  - %s" % error)
+            logging.info("Warnings:")
+            for warn in res["warnings"]:
+                logging.info("  - %s" % warn)
+        if len(res["errors"]) > 0:
+            sys.exit(1)
+    except Exception as e:
+        if logging.getLogger().getEffectiveLevel() == logging.DEBUG:
+            logging.exception("Check unmanaged filesystem failed:")
         logging.error(str(e))
         sys.exit(1)
 

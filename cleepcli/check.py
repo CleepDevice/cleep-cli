@@ -10,6 +10,8 @@ from . import config
 from . import tools as Tools
 from .cleepapi import CLEEP_BOOT_TIMEOUT, CleepApi
 from .console import AdvancedConsole, Console
+from .filesystem_check import is_core_module, scan_backend
+from .test import count_pragma_no_cover, pragma_budget_for_line_count
 
 try:
     from cleep.common import CATEGORIES
@@ -1528,6 +1530,100 @@ overgeneral-exceptions=Exception
         if "test_%s.py" % module_name not in filenames:
             out["errors"].append('Tests file "test_%s.py" must exists in tests folder' % module_name)
 
+        return out
+
+    def check_pragma_budget(self, module_name):
+        """
+        Static check: backend sources must not abuse ``# pragma: no cover``.
+
+        Does not run tests — suitable for Analyze / pre-publish gates.
+
+        Args:
+            module_name (string): module name
+
+        Returns:
+            dict: ``{errors, warnings, files}`` where each error is an actionable string
+        """
+        if not os.path.exists(os.path.join(config.MODULES_DST, module_name)):
+            raise Exception('Module "%s" does not exist' % module_name)
+
+        backend_path = os.path.join(config.MODULES_SRC, module_name, "backend")
+        out = {"errors": [], "warnings": [], "files": []}
+        if not os.path.isdir(backend_path):
+            out["errors"].append('Backend folder missing at "%s" — cannot check pragma: no cover budget' % backend_path)
+            return out
+
+        for root, _dirs, files in os.walk(backend_path):
+            if "__pycache__" in root.split(os.sep):
+                continue
+            for filename in files:
+                if not filename.endswith(".py") or filename == "__init__.py":
+                    continue
+                fullpath = os.path.join(root, filename)
+                try:
+                    with open(fullpath, encoding="utf-8") as handle:
+                        source = handle.read()
+                except OSError as exc:
+                    out["errors"].append('Cannot read "%s" for pragma check: %s' % (fullpath, exc))
+                    continue
+
+                lines = source.splitlines()
+                count = count_pragma_no_cover(source)
+                max_pragma = pragma_budget_for_line_count(len(lines))
+                rel = os.path.relpath(fullpath, os.path.join(config.MODULES_SRC, module_name))
+                out["files"].append(
+                    {
+                        "path": rel,
+                        "lines": len(lines),
+                        "pragma_count": count,
+                        "pragma_max": max_pragma,
+                    }
+                )
+                if count > max_pragma:
+                    out["errors"].append(
+                        'Too many "# pragma: no cover" in %s: found %s, max allowed is %s '
+                        "(1 per 150 source lines). Remove extras or cover those lines with tests." % (rel, count, max_pragma)
+                    )
+        return out
+
+    def check_unmanaged_filesystem(self, module_name, backend_path=None):
+        """
+        Static AST check: reject unmanaged filesystem writes in backend/.
+
+        Args:
+            module_name (string): module name
+            backend_path (string): optional explicit backend directory
+
+        Returns:
+            dict: ``{errors, warnings, skipped, backend}``
+        """
+        out = {
+            "errors": [],
+            "warnings": [],
+            "skipped": False,
+            "backend": None,
+        }
+        if is_core_module(module_name):
+            out["skipped"] = True
+            out["warnings"].append('Skipped unmanaged-filesystem check for core module "%s"' % module_name)
+            return out
+
+        if backend_path is None:
+            backend_path = os.path.join(config.MODULES_SRC, module_name, "backend")
+        out["backend"] = backend_path
+        if not os.path.isdir(backend_path):
+            out["errors"].append('Backend folder missing at "%s" — cannot check unmanaged filesystem writes' % backend_path)
+            return out
+
+        for path, lineno, message in scan_backend(backend_path):
+            try:
+                rel = os.path.relpath(path, backend_path)
+            except ValueError:
+                rel = path
+            out["errors"].append(
+                "%s:%s: %s. Fix by using self.cleep_filesystem (APP_* paths), "
+                "or add  # noqa: unmanaged-fs  on that line if justified." % (rel, lineno, message)
+            )
         return out
 
     def check_code_quality(self, module_name, rewrite_pylintrc=False):

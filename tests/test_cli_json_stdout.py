@@ -211,6 +211,26 @@ def _invoke(cli_mod, runner, argv, *patchers):
             ),
         ),
         (
+            ["modcheckpragma", "--module", "demo", "--json"],
+            lambda m: patch.object(
+                m,
+                "Check",
+                return_value=MagicMock(check_pragma_budget=MagicMock(return_value={"errors": [], "warnings": [], "files": []})),
+            ),
+        ),
+        (
+            ["modcheckfilesystem", "--module", "demo", "--json"],
+            lambda m: patch.object(
+                m,
+                "Check",
+                return_value=MagicMock(
+                    check_unmanaged_filesystem=MagicMock(
+                        return_value={"errors": [], "warnings": [], "skipped": False, "backend": "/tmp/backend"}
+                    )
+                ),
+            ),
+        ),
+        (
             ["modtestscov", "--module", "demo", "--json"],
             lambda m: patch.object(
                 m,
@@ -301,7 +321,7 @@ def test_source_guard_logging_goes_to_stderr():
 
 
 def test_modtestscov_threshold_failure_keeps_json_on_stdout(cli_mod, runner):
-    """Threshold message on stderr; JSON still on stdout; exit 1 for CI."""
+    """Threshold message on stderr; JSON still on stdout; exit 2 (coverage gate)."""
     result = _invoke(
         cli_mod,
         runner,
@@ -313,8 +333,8 @@ def test_modtestscov_threshold_failure_keeps_json_on_stdout(cli_mod, runner):
             return_value=MagicMock(module_tests_coverage=MagicMock(return_value={"score": 8.0, "files": []})),
         ),
     )
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     parsed = developer_parse_check_stdout(_stdout_lines(result))
     assert parsed["score"] == 8.0
     stderr = "\n".join(_stderr_lines(result))
-    assert "threshold" in stderr.lower() or "requirements" in stderr.lower()
+    assert "threshold" in stderr.lower() or "70" in stderr or "below" in stderr.lower()

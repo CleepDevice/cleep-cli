@@ -14,6 +14,14 @@ from . import config
 from .console import AdvancedConsole, Console, EndlessConsole
 
 PRAGMA_NO_COVER_PATTERN = r"#\s*pragma\s*:\s*no\s+cover"
+# Lines of source per allowed ``# pragma: no cover`` (static + coverage checks).
+PRAGMA_LINES_PER_ALLOWANCE = 150
+# CLI exit codes for ``modtestscov --threshold``
+EXIT_OK = 0
+EXIT_ERROR = 1
+EXIT_COVERAGE_BELOW_THRESHOLD = 2
+# Release gate (0–10 scale): 7.0 == 70% line coverage
+COVERAGE_RELEASE_THRESHOLD = 7
 
 
 def coverage_report_to_dict(stdout):
@@ -79,13 +87,27 @@ def is_file_coverage_valid(coverage_info):
     with open(path) as fdesc:
         lines = fdesc.readlines()
     lines_count = len(lines)
-    max_pragma = max(int(lines_count / 150), 1)
+    max_pragma = max(int(lines_count / PRAGMA_LINES_PER_ALLOWANCE), 1)
     count_pragma = len(re.findall(PRAGMA_NO_COVER_PATTERN, "\n".join(lines)))
     if count_pragma > max_pragma:
-        logging.error('Number of allowed "no cover" exceed max allowed (1 per 150 source lines) in "%s"' % path)
+        logging.error(
+            'Too many "# pragma: no cover" in "%s": found %s, max allowed is %s '
+            "(1 per %s source lines). Remove extras or cover those lines with tests."
+            % (path, count_pragma, max_pragma, PRAGMA_LINES_PER_ALLOWANCE)
+        )
         return False
 
     return True
+
+
+def count_pragma_no_cover(source: str) -> int:
+    """Return how many ``# pragma: no cover`` markers appear in source text."""
+    return len(re.findall(PRAGMA_NO_COVER_PATTERN, source))
+
+
+def pragma_budget_for_line_count(lines_count: int) -> int:
+    """Max allowed pragmas for a file of ``lines_count`` lines."""
+    return max(int(lines_count / PRAGMA_LINES_PER_ALLOWANCE), 1)
 
 
 class Test:
@@ -290,6 +312,9 @@ cd "%(path)s"
         if module_version is None:
             return False
 
+        if not self.__install_tests_requirements(module_name):
+            return False
+
         if functional:
             self.logger.info("Running module functional tests...")
         else:
@@ -344,6 +369,35 @@ cd "%(path)s"
         if self.__endless_command_return_code != 0:
             return False
 
+        return True
+
+    def __install_tests_requirements(self, module_name):
+        """
+        Install ``tests/requirements.txt`` when present (same as CI ``cimodinstall``).
+
+        Fast no-op when dependencies are already satisfied.
+
+        Returns:
+            bool: False if pip install failed
+        """
+        requirements_path = os.path.join(config.MODULES_SRC, module_name, "tests", "requirements.txt")
+        if not os.path.isfile(requirements_path):
+            return True
+
+        self.logger.info('Installing tests requirements from "%s"...', requirements_path)
+        console = Console()
+        resp = console.command(
+            'python3 -m pip install --trusted-host pypi.org -r "%s"' % requirements_path,
+            900,
+        )
+        if resp["returncode"] != 0 or resp.get("killed"):
+            self.logger.error(
+                "Failed to install tests/requirements.txt (returncode=%s killed=%s): %s",
+                resp.get("returncode"),
+                resp.get("killed"),
+                resp.get("stderr") or resp.get("stdout"),
+            )
+            return False
         return True
 
     def __modtests_pythonpath(self, module_root_path):
