@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.21]
+
+- `modtests --functional` / pattern runs: set `PYTHONWARNINGS=ignore::DeprecationWarning` like coverage runs (hides passlib pbkdf2 noise on empty functional suites)
+
 # [1.50.20]
 
 - `modtestscov --threshold` without `--json`: parse TOTAL from the human coverage table (was treating the report string as a dict → TypeError → exit 1 after green unit tests)

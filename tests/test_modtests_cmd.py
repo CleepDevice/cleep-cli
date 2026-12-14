@@ -36,6 +36,17 @@ def test_functional_cmd_is_verbose_and_unbuffered():
     assert "pytest -v" in cmd
     assert "PYTHONUNBUFFERED=1" in cmd
     assert "CLEEP_FUNCTIONAL_TESTS=1" in cmd
+    assert "PYTHONWARNINGS=ignore::DeprecationWarning" in cmd
+
+
+def test_pattern_cmds_silence_deprecation_warnings():
+    t = Test()
+    root = "/tmp/fake-app"
+    unit = t._Test__get_tests_cmd_with_pattern(root, "test_foo", functional=False)
+    functional = t._Test__get_tests_cmd_with_pattern(root, "test_foo", functional=True)
+    assert "PYTHONWARNINGS=ignore::DeprecationWarning" in unit
+    assert "PYTHONWARNINGS=ignore::DeprecationWarning" in functional
+    assert "CLEEP_FUNCTIONAL_TESTS=1" in functional
 
 
 def test_timeout_user_message_is_non_technical():

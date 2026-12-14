@@ -427,10 +427,13 @@ PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore::DeprecationWarning PYTHONFAULTHANDLER=
     def __get_functional_tests_cmd(self, module_root_path):
         """
         Return cmdline to run module functional tests only (no coverage).
+
+        Same PYTHONWARNINGS as coverage runs: silence third-party noise (passlib
+        pbkdf2 DeprecationWarning) so empty functional suites stay readable.
         """
         return """
 cd "%s"
-PYTHONUNBUFFERED=1 CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m functional tests
+PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore::DeprecationWarning CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m functional tests
         """ % (module_root_path, self.__modtests_pythonpath(module_root_path))
 
     def __get_tests_cmd_with_pattern(self, module_root_path, pattern, functional=False):
@@ -441,11 +444,11 @@ PYTHONUNBUFFERED=1 CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s p
         if functional:
             return """
 cd "%s"
-PYTHONUNBUFFERED=1 CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m functional tests -k "%s"
+PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore::DeprecationWarning CLEEP_FUNCTIONAL_TESTS=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m functional tests -k "%s"
             """ % (module_root_path, pythonpath, pattern)
         return """
 cd "%s"
-PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m "not functional" tests -k "%s"
+PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore::DeprecationWarning PYTHONFAULTHANDLER=1 PYTHONPATH=%s python3 -m pytest -v --tb=short -ra -m "not functional" tests -k "%s"
         """ % (module_root_path, pythonpath, pattern)
 
     def module_tests_coverage(self, module_name, missing=False, as_json=False, quiet=True):
