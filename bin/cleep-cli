@@ -697,7 +697,7 @@ def modbuild(ctx, module, ci):
     p = Package()
     try:
         res = p.build_module(module, ci)
-        # stdout = JSON only — developer parses res["stdout"][0] after build
+        # stdout may include CLEEP_BUILD_STEP lines; final JSON is last — developer finds it
         sys.stdout.write(json.dumps(res) + "\n")
         sys.stdout.flush()
     except Exception as e:

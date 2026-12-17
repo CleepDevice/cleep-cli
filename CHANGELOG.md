@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.22]
+
+- `modbuild`: emit `CLEEP_BUILD_STEP` markers (like Pico) so developer can show real step progress during silent pylint/docs
+
 # [1.50.21]
 
 - `modtests --functional` / pattern runs: set `PYTHONWARNINGS=ignore::DeprecationWarning` like coverage runs (hides passlib pbkdf2 noise on empty functional suites)

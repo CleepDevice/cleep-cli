@@ -38,10 +38,25 @@ class Package:
     BIN_DIR = "bin/"
     ASSET_DIR = "asset/"
 
+    # Machine-readable step markers for developer UI progress (stdout).
+    # Format: CLEEP_BUILD_STEP:<index>/<total>:<step_id>:<label>
+    STEP_MARKER_PREFIX = "CLEEP_BUILD_STEP:"
+
     def __init__(self):
         self.logger = logging.getLogger(self.__class__.__name__)
         self.__endless_command_running = False
         self.__endless_command_return_code = 0
+
+    def _emit(self, message):
+        """Print a line to stdout (streamed by developer EndlessConsole)."""
+        # print only: cleep-cli logging also uses stdout and would duplicate lines.
+        print(message, flush=True)
+        self.logger.debug("%s", message)
+
+    def _emit_step(self, index, total, step_id, label):
+        """Emit a progress marker + human-readable step header."""
+        self._emit("%s%s/%s:%s:%s" % (self.STEP_MARKER_PREFIX, index, total, step_id, label))
+        self._emit("=== [%s/%s] %s ===" % (index, total, label))
 
     def __compute_sha256(self, fullpath):
         """
@@ -566,30 +581,63 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         """
         module_archive = None
 
+        # Progress steps for developer UI (optional run_tests when --ci).
+        build_steps = [
+            ("backend", "Check backend"),
+            ("frontend", "Check frontend"),
+            ("scripts", "Check scripts"),
+            ("bin", "Check bin"),
+            ("asset", "Check asset"),
+            ("firmwares", "Check firmwares"),
+            ("tests", "Check tests layout"),
+            ("changelog", "Check changelog"),
+            ("pylint", "Check code quality"),
+            ("docs", "Check documentation"),
+            ("breaking", "Check breaking changes"),
+        ]
+        if ci:
+            build_steps.append(("run_tests", "Run unit tests"))
+        build_steps.append(("package", "Build package"))
+        step_total = len(build_steps)
+        step_index = 0
+
+        def emit_step(step_id, label):
+            nonlocal step_index
+            step_index += 1
+            self._emit_step(step_index, step_total, step_id, label)
+
         # collect data
         check = Check()
         docs = Docs()
+        emit_step("backend", "Check backend")
         data_backend = check.check_backend(module_name)
         if len(data_backend["errors"]) > 0:
             raise Exception("Error in backend. Fix it before packaging application: %s" % data_backend["errors"])
+        emit_step("frontend", "Check frontend")
         data_frontend = check.check_frontend(module_name)
         if len(data_frontend["errors"]) > 0:
             raise Exception("Error in frontend. Fix it before packaging application: %s" % data_frontend["errors"])
+        emit_step("scripts", "Check scripts")
         data_scripts = check.check_scripts(module_name)
         if len(data_scripts["errors"]) > 0:
             raise Exception("Error in scripts. Fix it before packaging application: %s" % data_scripts["errors"])
+        emit_step("bin", "Check bin")
         data_bin = check.check_bin(module_name)
         if len(data_bin["errors"]) > 0:
             raise Exception("Error in bin/. Fix it before packaging application: %s" % data_bin["errors"])
+        emit_step("asset", "Check asset")
         data_asset = check.check_asset(module_name)
         if len(data_asset["errors"]) > 0:
             raise Exception("Error in asset/. Fix it before packaging application: %s" % data_asset["errors"])
+        emit_step("firmwares", "Check firmwares")
         data_firmwares = check.check_firmwares(module_name)
         if len(data_firmwares["errors"]) > 0:
             raise Exception("Error in firmwares/. Fix it before packaging application: %s" % data_firmwares["errors"])
+        emit_step("tests", "Check tests layout")
         data_tests = check.check_tests(module_name)
         if len(data_tests["errors"]) > 0:
             raise Exception("Error in tests. Fix it before packaging application: %s" % data_tests["errors"])
+        emit_step("changelog", "Check changelog")
         data_changelog = check.check_changelog(module_name)
         logging.debug("Changelog: %s" % data_changelog)
         if data_changelog["version"] != data_backend["metadata"]["version"]:
@@ -598,6 +646,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
             )
         if data_changelog["unreleased"]:
             raise Exception("Changelog has UNRELEASED flag enabled, please remove it before publishing")
+        emit_step("pylint", "Check code quality")
         data_code_quality = check.check_code_quality(module_name)
         if len(data_code_quality["errors"]) > 0:
             raise Exception("Error in code quality. Fix it before packaging application: %s" % data_code_quality["errors"])
@@ -606,20 +655,24 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
                 'Code quality for app "%s" is too low to be packaged (%s). Please improve it to be greater than 7.0'
                 % (module_name, data_code_quality["score"])
             )
+        emit_step("docs", "Check documentation")
         data_documentation = check.check_module_documentation(module_name)
         if data_documentation["error"]:
             raise Exception(self.__documentation_failure_message(data_documentation))
+        emit_step("breaking", "Check breaking changes")
         data_breaking_changes = docs.check_module_breaking_changes(module_name)
         if len(data_breaking_changes["errors"]) > 0:
             raise Exception("There are breaking changes in your new version. Please fix it before publishing")
         data_test = {"score": 0.0}
         if ci:
+            emit_step("run_tests", "Run unit tests")
             # execute tests
             test = Test()
             if not test.module_tests(module_name):
                 raise Exception('Test execution failed for "%s". Please fix it.' % module_name)
             data_test = test.module_tests_coverage(module_name, as_json=True)
 
+        emit_step("package", "Build package")
         # build module description file (module.json)
         fdesc = NamedTemporaryFile(delete=False, encoding="utf-8", mode="w")
         module_json = fdesc.name
@@ -703,6 +756,7 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
             os.remove(module_json)
 
         self.logger.debug('Package for app "%s" has been built into "%s"' % (module_name, archive_path))
+        self._emit("%s%s/%s:done:Build complete" % (self.STEP_MARKER_PREFIX, step_total, step_total))
 
         return {
             "package": archive_path,
