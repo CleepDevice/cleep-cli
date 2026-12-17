@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import copy
+import glob
 import hashlib
 import json
 import logging
@@ -560,13 +561,40 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         #        self.logger.exception('Error occured creating new release:')
         #        return False
 
-    def build_module(self, module_name, ci=False):
+    def purge_module_packages(self, module_name, directory=None):
+        """
+        Delete previous ``modbuild`` archives for this module.
+
+        Args:
+            module_name (string): module name
+            directory (string): directory to scan (default: ``tempfile.gettempdir()``)
+
+        Returns:
+            list: paths removed
+        """
+        if not module_name:
+            return []
+        root = directory if directory is not None else tempfile.gettempdir()
+        pattern = os.path.join(root, "cleepapp_%s_*.zip" % module_name)
+        removed = []
+        for path in sorted(glob.glob(pattern)):
+            try:
+                os.remove(path)
+                removed.append(path)
+                self.logger.info('Removed previous package "%s"', path)
+            except OSError as error:
+                self.logger.warning('Unable to remove previous package "%s": %s', path, error)
+        return removed
+
+    def build_module(self, module_name, ci=False, purge_packages=True):
         """
         Build module package
 
         Args:
             module_name (string): module name
             ci (bool): flag for CI (enable tests execution)
+            purge_packages (bool): when True (default), delete previous
+                ``cleepapp_<module>_*.zip`` under the temp dir before building
 
         Returns:
             dict: package informations::
@@ -580,6 +608,9 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
 
         """
         module_archive = None
+
+        if purge_packages:
+            self.purge_module_packages(module_name)
 
         # Progress steps for developer UI (optional run_tests when --ci).
         build_steps = [

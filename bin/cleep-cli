@@ -686,7 +686,12 @@ def corepublish(version, prerelease, tag, force, skip_existing):
 @click.pass_context
 @click.option("--module", callback=get_module_name, help="Module name.")
 @click.option("--ci", is_flag=True, help="CI flag")
-def modbuild(ctx, module, ci):
+@click.option(
+    "--no-purge-packages",
+    is_flag=True,
+    help="Keep previous cleepapp_<module>_*.zip under the temp dir (default: purge before build).",
+)
+def modbuild(ctx, module, ci, no_purge_packages):
     """
     Build application package
     """
@@ -698,7 +703,7 @@ def modbuild(ctx, module, ci):
 
     p = Package()
     try:
-        res = p.build_module(module, ci)
+        res = p.build_module(module, ci, purge_packages=not no_purge_packages)
         # stdout may include CLEEP_BUILD_STEP lines; final JSON is last — developer finds it
         sys.stdout.write(json.dumps(res) + "\n")
         sys.stdout.flush()

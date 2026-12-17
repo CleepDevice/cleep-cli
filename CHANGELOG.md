@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.24]
+
+- `modbuild`: purge previous `cleepapp_<module>_*.zip` under the temp dir before building (opt out with `--no-purge-packages`)
+
 # [1.50.23]
 
 - `watchsvc status`: write `active` / `inactive` / … on **stdout** (was `logging.info` → stderr; Cleep Console marked it as error and developer logged a false “not active”)
