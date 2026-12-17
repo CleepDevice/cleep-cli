@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.23]
+
+- `watchsvc status`: write `active` / `inactive` / … on **stdout** (was `logging.info` → stderr; Cleep Console marked it as error and developer logged a false “not active”)
+
 # [1.50.22]
 
 - `modbuild`: emit `CLEEP_BUILD_STEP` markers (like Pico) so developer can show real step progress during silent pylint/docs

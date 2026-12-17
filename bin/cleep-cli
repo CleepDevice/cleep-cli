@@ -537,8 +537,10 @@ def watchsvc_cmd(action, restart_if_active, skip_catchup):
     """
     svc = WatchService()
     if action == "status":
+        # Machine payload on stdout — developer/Cleep Console treat any stderr as error.
         status = svc.status()
-        logging.info(status)
+        sys.stdout.write(status + "\n")
+        sys.stdout.flush()
         if status != "active":
             sys.exit(1)
         return

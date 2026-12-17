@@ -260,7 +260,27 @@ def test_json_commands_stdout_parseable_like_developer(cli_mod, runner, argv, pa
         _assert_no_json_object_on_stderr(stderr_lines)
 
 
+def test_watchsvc_status_on_stdout_not_stderr(cli_mod, runner):
+    """developer __ensure_watch_service reads stdout; Cleep Console flags any stderr as error."""
+    result = _invoke(
+        cli_mod,
+        runner,
+        ["watchsvc", "status"],
+        patch.object(
+            cli_mod,
+            "WatchService",
+            return_value=MagicMock(status=MagicMock(return_value="active")),
+        ),
+    )
+    assert result.exit_code == 0, result.output
+    stdout_lines = _stdout_lines(result)
+    assert "active" in stdout_lines
+    if getattr(runner, "mix_stderr", True) is False or hasattr(result, "stderr"):
+        assert "active" not in _stderr_lines(result)
+
+
 def test_modbuild_stdout_parseable_like_developer(cli_mod, runner):
+
     build_payload = {
         "package": "/tmp/cleepapp_demo_v1.0.0.zip",
         "sha256": "abc",
