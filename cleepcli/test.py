@@ -312,7 +312,7 @@ cd "%(path)s"
         if module_version is None:
             return False
 
-        if not self.__install_core_test_helpers():
+        if not self.install_core_test_helpers():
             return False
         if not self.__install_tests_requirements(module_name):
             return False
@@ -414,7 +414,7 @@ cd "%(path)s"
                 specs.append(line)
         return specs or list(self.CORE_TEST_HELPERS_FALLBACK)
 
-    def __install_core_test_helpers(self):
+    def install_core_test_helpers(self):
         """
         Install Cleep test helper libs (``boddle``, ``responses``, …).
 

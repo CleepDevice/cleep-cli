@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.27]
+
+- `cimodinstall`: call the public `Test.install_core_test_helpers()`. A `__` method written inside `Ci` was mangled to `_Ci__install_core_test_helpers` and failed every app install after the app itself was already installed.
+
 # [1.50.26]
 
 - `corepublish`: match an existing GitHub Release by git tag, not by title. A GA publish (`vX.Y.Z`) creates the official release even when an RC prerelease titled `X.Y.Z` already exists. `--force` / `--skip-existing` apply only to that tag. RC publish requires `vX.Y.Z-rc.N`; GA publish requires `vX.Y.Z`. Existing RC releases and tags are left in place.

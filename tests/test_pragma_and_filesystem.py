@@ -156,13 +156,32 @@ def test_core_test_helper_specs_fallback_without_core_tree(monkeypatch):
     assert specs == list(Test.CORE_TEST_HELPERS_FALLBACK)
 
 
+def test_ci_can_call_install_core_test_helpers(monkeypatch):
+    """cimodinstall calls this from class Ci; a private __name would be mangled."""
+    from cleepcli.ci import Ci
+
+    class Probe(Ci):
+        def call_helpers(self):
+            return Test().install_core_test_helpers()
+
+    fake = MagicMock(return_value={"returncode": 0, "killed": False, "stdout": [], "stderr": []})
+    monkeypatch.setattr(
+        Test,
+        "_Test__core_test_helper_specs",
+        lambda self: ["boddle==0.2.9"],
+    )
+    with patch("cleepcli.test.Console") as console_cls:
+        console_cls.return_value.command = fake
+        assert Probe().call_helpers() is True
+
+
 def test_install_core_test_helpers_runs_pip(monkeypatch):
     t = Test()
     fake = MagicMock(return_value={"returncode": 0, "killed": False, "stdout": [], "stderr": []})
     monkeypatch.setattr(t, "_Test__core_test_helper_specs", lambda: ["boddle==0.2.9", "responses==0.26.3"])
     with patch("cleepcli.test.Console") as console_cls:
         console_cls.return_value.command = fake
-        assert t._Test__install_core_test_helpers() is True
+        assert t.install_core_test_helpers() is True
         cmd = fake.call_args[0][0]
         assert "boddle==0.2.9" in cmd
         assert "responses==0.26.3" in cmd

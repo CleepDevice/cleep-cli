@@ -228,7 +228,7 @@ class Ci:
             # Core test helpers (boddle, responses, …) — same as core requirements-test.txt
             from .test import Test
 
-            if not Test().__install_core_test_helpers():
+            if not Test().install_core_test_helpers():
                 raise Exception("Error installing Cleep test helper libraries")
 
             # install requirements.txt for tests
