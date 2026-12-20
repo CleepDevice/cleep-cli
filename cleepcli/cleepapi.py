@@ -35,7 +35,7 @@ DEFAULT_HTTP_RETRIES = 3
 TRANSIENT_HTTP_STATUS = (408, 429, 500, 502, 503, 504)
 
 
-def resolve_rpc_url(urls=None, timeout=3.0):
+def resolve_rpc_url(urls=None, timeout=3.0, log_ready=True):
     """
     Return the first reachable Cleep RPC base URL.
 
@@ -46,6 +46,7 @@ def resolve_rpc_url(urls=None, timeout=3.0):
     Args:
         urls (tuple): candidate base URLs
         timeout (float): per-candidate timeout in seconds
+        log_ready (bool): log the selected base URL
 
     Returns:
         str: reachable base URL (no trailing slash)
@@ -61,13 +62,72 @@ def resolve_rpc_url(urls=None, timeout=3.0):
         try:
             logger.debug("Probing Cleep RPC %s", health_url)
             requests.get(health_url, timeout=timeout, verify=False)
-            logger.info("Using Cleep RPC %s", base)
+            if log_ready:
+                logger.info("Using Cleep RPC %s", base)
             return base.rstrip("/")
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout, requests.exceptions.SSLError) as error:
             logger.debug("Cleep RPC not reachable at %s: %s", base, error)
             last_error = error
 
     raise Exception("Unable to reach Cleep RPC (tried %s): %s" % (", ".join(candidates), last_error))
+
+
+def _health_apps_ready(base, timeout=2.0):
+    """
+    Return True when /health reports apps ready.
+
+    Cleep answers /health with HTTP 503 and ``ready: false`` while modules
+    configure. Older cores without a ``ready`` field count as ready once the
+    endpoint answers.
+    """
+    health_url = urllib.parse.urljoin(base.rstrip("/") + "/", "health")
+    resp = requests.get(health_url, timeout=timeout, verify=False)
+    try:
+        payload = resp.json()
+    except ValueError:
+        return True
+    if not isinstance(payload, dict) or "ready" not in payload:
+        return True
+    return bool(payload.get("ready"))
+
+
+def wait_for_cleep_rpc(timeout=CLEEP_BOOT_TIMEOUT, probe_timeout=2.0, interval=2.0):
+    """
+    Wait until a live Cleep RPC accepts commands.
+
+    Does not start Cleep. The caller owns the process. ``/health`` can answer
+    before apps are ready; command handlers stay gated until ``ready`` is true.
+
+    Args:
+        timeout (float): max seconds to wait
+        probe_timeout (float): per-candidate probe timeout
+        interval (float): pause between probes
+
+    Returns:
+        str: reachable RPC base URL
+
+    Raises:
+        Exception: if RPC is still unusable after ``timeout``
+    """
+    logger = logging.getLogger("CleepApi")
+    deadline = time.time() + float(timeout)
+    last_error = None
+    logger.info("Waiting for Cleep RPC...")
+    while time.time() < deadline:
+        try:
+            base = resolve_rpc_url(timeout=probe_timeout, log_ready=False)
+            if _health_apps_ready(base, timeout=probe_timeout):
+                logger.info("Using Cleep RPC %s", base)
+                return base
+            last_error = "Cleep RPC is up, apps are still starting"
+        except Exception as error:
+            last_error = error
+        remaining = deadline - time.time()
+        if remaining <= 0:
+            break
+        time.sleep(min(float(interval), remaining))
+
+    raise Exception("Cleep RPC not ready after %.0fs: %s" % (timeout, last_error))
 
 
 def local_socket_available(path=None):

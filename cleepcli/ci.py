@@ -17,7 +17,7 @@ from .cleepapi import (
     http_request,
     local_socket_available,
     request_over_local_socket,
-    resolve_rpc_url,
+    wait_for_cleep_rpc,
 )
 from .console import Console
 
@@ -149,7 +149,6 @@ class Ci:
             # start cleep (non blocking)
             self.logger.info("  Starting Cleep...")
             cleep_proc = subprocess.Popen(["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            time.sleep(15)
             self._bind_rpc()
 
             # make sure to have latest modules.json version
@@ -186,9 +185,8 @@ class Ci:
             if resp_json["data"]:
                 self.__wait_for_cleep_process("update")
                 self.logger.info("  Restarting Cleep...")
-                cleep_proc.kill()
+                self._stop_cleep(cleep_proc)
                 cleep_proc = subprocess.Popen(["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                time.sleep(15)
                 self._bind_rpc()
 
             # install module in cleep (it will also install deps)
@@ -213,9 +211,8 @@ class Ci:
 
             # restart cleep
             self.logger.info("  Restarting Cleep...")
-            cleep_proc.kill()
+            self._stop_cleep(cleep_proc)
             cleep_proc = subprocess.Popen(["cleep", "--noro"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            time.sleep(15)
             self._bind_rpc()
 
             # check module is installed and running
@@ -250,11 +247,26 @@ class Ci:
             if cleep_proc:
                 cleep_proc.kill()
 
+    def _stop_cleep(self, cleep_proc):
+        """
+        Stop the Cleep process started by cimodinstall and wait until it exits.
+
+        The next RPC wait must not attach to the instance being replaced.
+        """
+        if not cleep_proc:
+            return
+        cleep_proc.kill()
+        try:
+            cleep_proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            cleep_proc.kill()
+            cleep_proc.wait(timeout=5)
+
     def _bind_rpc(self):
         """
-        Detect Cleep RPC endpoint (HTTPS first, then HTTP)
+        Detect Cleep RPC endpoint (HTTPS first, then HTTP) once apps are ready.
         """
-        base = resolve_rpc_url()
+        base = wait_for_cleep_rpc()
         self.command_url = urllib.parse.urljoin(base + "/", "command")
         self.health_url = urllib.parse.urljoin(base + "/", "health")
 

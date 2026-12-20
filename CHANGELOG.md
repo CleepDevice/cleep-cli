@@ -1,5 +1,9 @@
 # Cleep-cli
 
+# [1.50.28]
+
+- `cimodinstall`: wait until Cleep RPC reports apps ready, instead of sleeping 15s and probing once. A slow agent boot no longer fails the install while Cleep is still starting.
+
 # [1.50.27]
 
 - `cimodinstall`: call the public `Test.install_core_test_helpers()`. A `__` method written inside `Ci` was mangled to `_Ci__install_core_test_helpers` and failed every app install after the app itself was already installed.
