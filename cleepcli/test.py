@@ -312,6 +312,8 @@ cd "%(path)s"
         if module_version is None:
             return False
 
+        if not self.__install_core_test_helpers():
+            return False
         if not self.__install_tests_requirements(module_name):
             return False
 
@@ -371,9 +373,81 @@ cd "%(path)s"
 
         return True
 
+    # Fallback when the Cleep core tree is not cloned on the device/CI image.
+    # Keep in sync with cleep/requirements-test.txt helper libs (not runtime deps).
+    CORE_TEST_HELPERS_FALLBACK = ("boddle==0.2.9", "responses==0.26.3")
+
+    def __core_test_helper_specs(self):
+        """
+        Test helper packages from Cleep ``requirements-test.txt``.
+
+        Skips ``-r requirements.txt`` and runtime pins so app tests get the same
+        convenience libs as core tests (``boddle``, ``responses``, …) without
+        reinstalling Cleep runtime dependencies.
+        """
+        req_test = os.path.join(config.CORE_SRC, "requirements-test.txt")
+        req_runtime = os.path.join(config.CORE_SRC, "requirements.txt")
+        if not os.path.isfile(req_test):
+            return list(self.CORE_TEST_HELPERS_FALLBACK)
+
+        runtime_names = set()
+        if os.path.isfile(req_runtime):
+            with open(req_runtime, "r", encoding="utf-8") as handle:
+                for raw in handle:
+                    line = raw.strip()
+                    if not line or line.startswith("#") or line.startswith("-"):
+                        continue
+                    runtime_names.add(re.split(r"[<>=!~\[]", line, maxsplit=1)[0].strip().lower())
+
+        specs = []
+        with open(req_test, "r", encoding="utf-8") as handle:
+            for raw in handle:
+                line = raw.strip()
+                if not line or line.startswith("#") or line.startswith("-"):
+                    continue
+                name = re.split(r"[<>=!~\[]", line, maxsplit=1)[0].strip().lower()
+                if name in runtime_names:
+                    continue
+                # pytest/coverage are test runners, already required by modtests.
+                if name in ("pytest", "coverage"):
+                    continue
+                specs.append(line)
+        return specs or list(self.CORE_TEST_HELPERS_FALLBACK)
+
+    def __install_core_test_helpers(self):
+        """
+        Install Cleep test helper libs (``boddle``, ``responses``, …).
+
+        These are not app dependencies: every app test suite may import them.
+
+        Returns:
+            bool: False if pip install failed
+        """
+        specs = self.__core_test_helper_specs()
+        if not specs:
+            return True
+        quoted = " ".join('"%s"' % spec for spec in specs)
+        self.logger.info("Installing Cleep test helpers: %s", ", ".join(specs))
+        console = Console()
+        resp = console.command(
+            "python3 -m pip install --trusted-host pypi.org %s" % quoted,
+            900,
+        )
+        if resp["returncode"] != 0 or resp.get("killed"):
+            self.logger.error(
+                "Failed to install Cleep test helpers (returncode=%s killed=%s): %s",
+                resp.get("returncode"),
+                resp.get("killed"),
+                resp.get("stderr") or resp.get("stdout"),
+            )
+            return False
+        return True
+
     def __install_tests_requirements(self, module_name):
         """
-        Install ``tests/requirements.txt`` when present (same as CI ``cimodinstall``).
+        Install optional app-specific ``tests/requirements.txt`` when present.
+
+        Core helper libs (``boddle``, ``responses``) are installed separately.
 
         Fast no-op when dependencies are already satisfied.
 

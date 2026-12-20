@@ -137,6 +137,37 @@ def test_check_unmanaged_filesystem_skips_core(check):
     assert result["errors"] == []
 
 
+def test_core_test_helper_specs_from_requirements_test(tmp_path, monkeypatch):
+    core = tmp_path / "cleep"
+    core.mkdir()
+    (core / "requirements.txt").write_text("requests==2.32.5\n", encoding="utf-8")
+    (core / "requirements-test.txt").write_text(
+        "-r requirements.txt\n" "boddle==0.2.9\n" "responses==0.26.3\n" "coverage==7.10.7\n" "pytest>=8.3,<9\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(config, "CORE_SRC", str(core))
+    specs = Test()._Test__core_test_helper_specs()
+    assert specs == ["boddle==0.2.9", "responses==0.26.3"]
+
+
+def test_core_test_helper_specs_fallback_without_core_tree(monkeypatch):
+    monkeypatch.setattr(config, "CORE_SRC", "/no/such/cleep-core")
+    specs = Test()._Test__core_test_helper_specs()
+    assert specs == list(Test.CORE_TEST_HELPERS_FALLBACK)
+
+
+def test_install_core_test_helpers_runs_pip(monkeypatch):
+    t = Test()
+    fake = MagicMock(return_value={"returncode": 0, "killed": False, "stdout": [], "stderr": []})
+    monkeypatch.setattr(t, "_Test__core_test_helper_specs", lambda: ["boddle==0.2.9", "responses==0.26.3"])
+    with patch("cleepcli.test.Console") as console_cls:
+        console_cls.return_value.command = fake
+        assert t._Test__install_core_test_helpers() is True
+        cmd = fake.call_args[0][0]
+        assert "boddle==0.2.9" in cmd
+        assert "responses==0.26.3" in cmd
+
+
 def test_install_tests_requirements_skips_missing_file():
     t = Test()
     with patch("os.path.isfile", return_value=False):

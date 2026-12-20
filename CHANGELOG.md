@@ -1,5 +1,13 @@
 # Cleep-cli
 
+# [1.50.26]
+
+- `corepublish`: match an existing GitHub Release by git tag, not by title. A GA publish (`vX.Y.Z`) creates the official release even when an RC prerelease titled `X.Y.Z` already exists. `--force` / `--skip-existing` apply only to that tag. RC publish requires `vX.Y.Z-rc.N`; GA publish requires `vX.Y.Z`. Existing RC releases and tags are left in place.
+
+# [1.50.25]
+
+- `modtests` / `cimodinstall`: install Cleep test helper libs (`boddle`, `responses`, from core `requirements-test.txt`) by default — apps no longer need `tests/requirements.txt` just for those
+
 # [1.50.24]
 
 - `modbuild`: purge previous `cleepapp_<module>_*.zip` under the temp dir before building (opt out with `--no-purge-packages`)

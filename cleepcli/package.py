@@ -7,6 +7,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,6 @@ from github import Github
 
 from . import config
 from .check import Check
-from .cleepapi import http_request
 from .console import Console, EndlessConsole
 from .docs import Docs
 from .test import Test
@@ -42,6 +42,8 @@ class Package:
     # Machine-readable step markers for developer UI progress (stdout).
     # Format: CLEEP_BUILD_STEP:<index>/<total>:<step_id>:<label>
     STEP_MARKER_PREFIX = "CLEEP_BUILD_STEP:"
+    _GA_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
+    _RC_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+-rc\.\d+$")
 
     def __init__(self):
         self.logger = logging.getLogger(self.__class__.__name__)
@@ -332,38 +334,6 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
 
         return True
 
-    def __delete_github_tag(self, tag_name, token):
-        """
-        Delete specified tag name (this feature is not available on PyGithub API)
-
-        Args:
-            tag_name (string): tag name to delete
-            token (string): github authorization token
-        """
-        # curl request
-        # curl -X DELETE -H "Authorization: token <token>" -H "User-Agent: PyGithub/Python" https://api.github.com/repos/tangb/cleep/git/refs/tags/<tag_name>
-        try:
-            headers = {
-                "Authorization": "token %s" % token,
-                "User-Agent": "PyGithub/Python",
-            }
-            resp = http_request(
-                "DELETE",
-                "https://api.github.com/repos/%s/%s/git/refs/tags/%s" % (config.GITHUB_ORG, config.GITHUB_REPO, tag_name),
-                headers=headers,
-                timeout=30.0,
-                retries=3,
-            )
-            if resp.status_code >= 200 and resp.status_code < 300:
-                return True
-            else:
-                self.logger.debug("Response data: %s" % resp.data.decode("utf-8"))
-                self.logger.error("Unable to delete tag [status=%s]" % resp.status_code)
-                return False
-        except:
-            self.logger.exception('Error deleting tag "%s"' % tag_name)
-            return False
-
     def publish_cleep(self, version, prerelease, tag, force=False, skip_existing=False):
         """
         Publish cleep version on github
@@ -372,16 +342,18 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
             version (str): cleep version
             prerelease (bool): True to publish pre-release version
             tag (str): associated git tag
-            force (bool): If release already exists, replace .deb/.sha256 assets
-                without deleting the git tag (safe for CI replay)
-            skip_existing (bool): If release already exists, exit successfully
-                without uploading (mutually exclusive intent with force —
-                force wins if both are set)
+            force (bool): If a release already exists on this tag, replace
+                .deb/.sha256 assets without deleting the git tag (safe for CI replay)
+            skip_existing (bool): If a release already exists on this tag, exit
+                successfully without uploading (mutually exclusive intent with
+                force — force wins if both are set)
         """
         label = "pre-release" if prerelease else "release"
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GITHUB_ACCESS_TOKEN")
         if not token:
             self.logger.error("GITHUB_TOKEN is not set")
+            return False
+        if not self.__cleep_publish_tag_ok(tag, prerelease):
             return False
         github = Github(token)
         repo = github.get_repo("%s/%s" % (config.GITHUB_ORG, config.GITHUB_REPO))
@@ -416,12 +388,11 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         changelog = "\n".join([line.strip() for line in result["stdout"]])
         self.logger.debug("Changelog:\n%s" % changelog)
 
-        # search existing release (by title = version name)
+        # Search by git tag. RC and GA share the same title (the Cleep version).
         release_found = None
-        releases = repo.get_releases()
-        for release in releases:
-            self.logger.debug('%s "%s"', label, release.title)
-            if release.title == version:
+        for release in repo.get_releases():
+            self.logger.debug('%s "%s" (tag=%s)', label, release.title, release.tag_name)
+            if release.tag_name == tag:
                 self.logger.debug(" -> %s found", label)
                 release_found = release
                 break
@@ -429,8 +400,8 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
         if release_found:
             if skip_existing and not force:
                 self.logger.info(
-                    'Release "%s" already exists — skip (--skip-existing)',
-                    version,
+                    'Release for tag "%s" already exists — skip (--skip-existing)',
+                    tag,
                 )
                 return True
 
@@ -444,25 +415,11 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
                     sha256,
                 )
 
-            if release_found.prerelease or release_found.draft:
-                # Legacy RC path: delete release + tag, then recreate.
-                # Prefer --force to replace assets without touching the tag.
-                self.logger.info('Deleting existing %s "%s"...', label, release_found.tag_name)
-                try:
-                    release_found.delete_release()
-                except Exception:
-                    self.logger.exception("Error deleting existing %s:", label)
-                    return False
-
-                if not self.__delete_github_tag(release_found.tag_name, token):
-                    return False
-                release_found = None
-            else:
-                self.logger.error(
-                    'Release "%s" already exists — use --force to replace ' "assets or --skip-existing to no-op",
-                    version,
-                )
-                return False
+            self.logger.error(
+                'Release for tag "%s" already exists — use --force to replace assets or --skip-existing to no-op',
+                tag,
+            )
+            return False
 
         # create release
         self.logger.info('Creating new %s "%s"...', label, version)
@@ -479,6 +436,18 @@ echo "$DEB" > /tmp/cleep-corebuild-last-deb
             return False
 
         return self.__upload_release_assets(release_found, archive, sha256)
+
+    def __cleep_publish_tag_ok(self, tag, prerelease):
+        """Return True if tag matches the RC / GA publish mode."""
+        if prerelease:
+            if self._RC_TAG_RE.match(tag or ""):
+                return True
+            self.logger.error('Pre-release publish requires a tag like vX.Y.Z-rc.N (got "%s")', tag)
+            return False
+        if self._GA_TAG_RE.match(tag or ""):
+            return True
+        self.logger.error('Release publish requires a tag like vX.Y.Z (got "%s")', tag)
+        return False
 
     def __replace_release_assets(self, release, version, changelog, prerelease, archive, sha256):
         """Update existing release metadata and replace .deb / .sha256 assets."""

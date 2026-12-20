@@ -225,6 +225,12 @@ class Ci:
             resp.raise_for_status()
             self.logger.info("Application and its dependencies successfully installed")
 
+            # Core test helpers (boddle, responses, …) — same as core requirements-test.txt
+            from .test import Test
+
+            if not Test().__install_core_test_helpers():
+                raise Exception("Error installing Cleep test helper libraries")
+
             # install requirements.txt for tests
             if has_tests_requirements:
                 self.logger.info("Installing tests python dependencies...")

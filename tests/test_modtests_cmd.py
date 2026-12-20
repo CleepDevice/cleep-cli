@@ -90,6 +90,8 @@ def test_module_tests_full_run_passes_modtests_timeout():
         patch.object(t, "_Test__get_coverage_file", return_value="/tmp/.coverage"),
         patch.object(t, "_Test__get_module_root_path", return_value="/tmp/demo"),
         patch.object(t, "_Test__get_tests_cmd_with_coverage", return_value="true"),
+        patch.object(t, "_Test__install_core_test_helpers", return_value=True),
+        patch.object(t, "_Test__install_tests_requirements", return_value=True),
         patch("cleepcli.test.EndlessConsole", FakeEndless),
         patch("time.sleep", return_value=None),
     ):
@@ -118,6 +120,8 @@ def test_module_tests_pattern_and_functional_have_no_timeout():
             patch.object(t, "_Test__get_module_root_path", return_value="/tmp/demo"),
             patch.object(t, "_Test__get_tests_cmd_with_pattern", return_value="true"),
             patch.object(t, "_Test__get_functional_tests_cmd", return_value="true"),
+            patch.object(t, "_Test__install_core_test_helpers", return_value=True),
+            patch.object(t, "_Test__install_tests_requirements", return_value=True),
             patch("cleepcli.test.EndlessConsole", FakeEndless),
             patch("time.sleep", return_value=None),
         ):
