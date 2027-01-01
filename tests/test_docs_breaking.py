@@ -44,6 +44,29 @@ def test_compare_doc_args_allows_optional_new_parameter():
     assert errors == []
 
 
+def test_breaking_changes_reports_optional_argument_becoming_required(monkeypatch):
+    docs = Docs()
+    old_doc = {"ping": {"args": [_arg("host"), _arg("timeout", optional=True)], "returns": []}}
+    new_doc = {"ping": {"args": [_arg("host"), _arg("timeout")], "returns": []}}
+    monkeypatch.setattr(docs, "generate_module_docs", lambda name: new_doc)
+    monkeypatch.setattr(docs, "_Docs__get_latest_app_doc_file_from_url", lambda name: old_doc)
+
+    result = docs.check_module_breaking_changes("example")
+
+    assert result["errors"] == ["Command ping argument timeout was optional and is now required."]
+    assert result["warnings"] == []
+
+
+def test_compare_doc_args_allows_making_argument_optional():
+    docs = Docs()
+    errors, warnings = [], []
+    old_doc = {"ping": {"args": [_arg("timeout")], "returns": []}}
+    new_doc = {"ping": {"args": [_arg("timeout", optional=True)], "returns": []}}
+    docs._Docs__compare_doc_args(new_doc, old_doc, errors, warnings)
+    assert errors == []
+    assert warnings == []
+
+
 def test_compare_doc_args_detects_order_and_type_change():
     docs = Docs()
     errors, warnings = [], []
