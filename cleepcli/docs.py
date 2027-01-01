@@ -644,6 +644,8 @@ if [ $? -ne 0 ]; then echo "Error occured"; exit 1; fi
                     errors.append(
                         f"Command {cmd_name} argument {new_arg['name']} order has changed. This could cause command call failure."
                     )
+                elif old_args[index].get("optional") is True and new_arg.get("optional") is False:
+                    errors.append(f"Command {cmd_name} argument {new_arg['name']} was optional and is now required.")
                 self.logger.debug(" -> arg type: %s VS %s", new_arg["type"], old_args[index]["type"])
                 if new_arg["type"] != old_args[index]["type"]:
                     warnings.append(
